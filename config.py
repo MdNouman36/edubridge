@@ -5,14 +5,16 @@ from datetime import timedelta
 
 
 class Config:
+    APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
+
     SECRET_KEY = os.getenv("SECRET_KEY")
-    if not SECRET_KEY:
-        # A fresh local-only key keeps the public pages usable before setup.
-        # Add SECRET_KEY to .env for sessions that should survive restarts.
+
+    if not SECRET_KEY and APP_ENV != "production":
+        # Temporary key for local development only.
         SECRET_KEY = secrets.token_hex(32)
         warnings.warn(
-            "SECRET_KEY is not set. A temporary key was generated; configure .env "
-            "before using authenticated sessions.",
+            "SECRET_KEY is not set. A temporary key was generated; "
+            "configure .env before using authenticated sessions.",
             stacklevel=2,
         )
 

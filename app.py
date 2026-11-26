@@ -46,8 +46,20 @@ def enable_sqlite_foreign_keys(connection, _record):
 def create_app(test_config=None):
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_object(Config)
+
     if test_config:
         app.config.update(test_config)
+
+    if app.config.get("APP_ENV") == "production":
+        if not app.config.get("SECRET_KEY"):
+            raise RuntimeError(
+                "SECRET_KEY must be configured in production."
+            )
+
+        if not app.config.get("SESSION_COOKIE_SECURE"):
+            raise RuntimeError(
+                "COOKIE_SECURE must be true in production."
+            )
 
     os.makedirs(app.instance_path, exist_ok=True)
     db.init_app(app)
