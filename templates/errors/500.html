@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block title %}Something went wrong{% endblock %}
+{% block breadcrumb %}Something went wrong{% endblock %}
+{% block content %}<div class="error-page"><div class="error-code">Oops</div><h1>We hit a small snag.</h1><p>Your information is safe. Please refresh the page or return to your dashboard.</p><a class="button button-primary" href="{{ url_for('main.dashboard') }}">Go to dashboard <span>→</span></a></div>{% endblock %}

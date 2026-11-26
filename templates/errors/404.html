@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block title %}Page not found{% endblock %}
+{% block breadcrumb %}Page not found{% endblock %}
+{% block content %}<div class="error-page"><div class="error-code">404</div><h1>This page isn’t here.</h1><p>The link may have moved. Head back to your dashboard and keep going.</p><a class="button button-primary" href="{{ url_for('main.dashboard') }}">Go to dashboard <span>→</span></a></div>{% endblock %}

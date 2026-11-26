@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ scholarship.name }}{% endblock %}
+{% block breadcrumb %}Scholarship details{% endblock %}
+{% block content %}
+<div class="workspace-page workflow-page detail-page">
+  <a class="back-link" href="{{ url_for('workspace.explorer') }}">← <span>Back to scholarship explorer</span></a>
+  <article class="detail-card">
+    <div class="detail-topline"><span class="scheme-label">{{ scholarship.scholarship_type }}</span><span class="status-pill status-{{ eligibility.status }}">{% if eligibility.status == 'eligible' %}Likely eligible{% elif eligibility.status == 'ineligible' %}Criteria not met{% else %}Potential match{% endif %}</span></div>
+    <div class="eyebrow">{{ scholarship.provider }}</div><h1>{{ scholarship.name }}</h1><p class="detail-description">{{ scholarship.description }}</p>
+    <div class="detail-highlight-grid"><div><span>BENEFITS</span><strong>{{ scholarship.benefits or 'Check official scheme notice' }}</strong></div><div><span>APPLICATION DEADLINE</span><strong>{% if scholarship.deadline %}{{ scholarship.deadline.strftime('%d %b %Y') }}{% else %}Check current notice{% endif %}</strong></div><div><span>ELIGIBILITY</span><strong>{{ scholarship.eligibility_criteria.get('summary', 'Review the provider notice') }}</strong></div></div>
+    {% if eligibility.reasons %}<section class="detail-section"><h2>Your profile comparison</h2><ul>{% for reason in eligibility.reasons %}<li>{{ reason }}</li>{% endfor %}</ul></section>{% endif %}
+    {% if eligibility.missing %}<section class="detail-section detail-attention"><h2>Information to confirm</h2><ul>{% for item in eligibility.missing %}<li>{{ item }}</li>{% endfor %}</ul></section>{% endif %}
+    {% if eligibility.advisories %}<section class="detail-section"><h2>Official checks</h2><ul>{% for item in eligibility.advisories %}<li>{{ item }}</li>{% endfor %}</ul></section>{% endif %}
+    {% if scholarship.required_documents %}<section class="detail-section"><h2>Documents listed by the scheme</h2><ul>{% for document in scholarship.required_documents %}<li>{{ document }}</li>{% endfor %}</ul></section>{% endif %}
+    <div class="detail-actions">
+      <a class="button button-primary" href="{{ scholarship.official_url }}" target="_blank" rel="noopener noreferrer">{% if scholarship.information_verified %}Open official application portal{% else %}Open official portal{% endif %} ↗</a>
+      {% if scholarship.information_url and scholarship.information_url != scholarship.official_url %}<a class="button button-secondary" href="{{ scholarship.information_url }}" target="_blank" rel="noopener noreferrer">Scheme guidelines ↗</a>{% endif %}
+      {% if saved %}<form method="post" action="{{ url_for('student_workflow.remove_saved_scholarship', scholarship_id=scholarship.id) }}" data-confirm="Remove this scholarship from your saved list?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="button button-secondary">Saved ✓ · Remove</button></form>{% else %}<form method="post" action="{{ url_for('student_workflow.save_scholarship', scholarship_id=scholarship.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="button button-secondary">Save scholarship ♡</button></form>{% endif %}
+      {% if application %}<a class="button button-quiet" href="{{ url_for('student_workflow.tracker') }}">In tracker · {{ application.status }}</a>{% else %}<form method="post" action="{{ url_for('student_workflow.tracker') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="scholarship_id" value="{{ scholarship.id }}"><input type="hidden" name="status" value="Not Started"><input type="hidden" name="deadline" value="{{ scholarship.deadline.isoformat() if scholarship.deadline else '' }}"><button type="submit" class="button button-quiet">Add to application tracker</button></form>{% endif %}
+    </div>
+    <p class="tracker-disclaimer">EduBridge records your progress only. Adding or changing a tracker entry does not submit an application to the scholarship provider.</p>
+  </article>
+</div>
+{% endblock %}

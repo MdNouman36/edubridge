@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181532">
+  <meta name="description" content="EduBridge helps students find and manage scholarship opportunities.">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+  <title>{% block title %}EduBridge{% endblock %} · EduBridge</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+  <script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  {% if current_user %}
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="Main navigation">
+      <a class="brand" href="{{ url_for('main.dashboard') }}" aria-label="EduBridge dashboard">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="brand-name">edu<span>bridge</span></span>
+      </a>
+      <div class="sidebar-overline">STUDENT WORKSPACE</div>
+      <nav class="side-nav" aria-label="Workspace">
+        <a class="nav-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}" {% if request.endpoint == 'main.dashboard' %}aria-current="page"{% endif %} href="{{ url_for('main.dashboard') }}"><span class="nav-icon" aria-hidden="true">⌂</span><span>Overview</span></a>
+        <a class="nav-link {% if request.endpoint == 'workspace.profile' %}active{% endif %}" {% if request.endpoint == 'workspace.profile' %}aria-current="page"{% endif %} href="{{ url_for('workspace.profile') }}"><span class="nav-icon" aria-hidden="true">◉</span><span>My profile</span></a>
+        <a class="nav-link {% if request.endpoint == 'workspace.explorer' or request.endpoint == 'student_workflow.scholarship_detail' %}active{% endif %}" {% if request.endpoint in ['workspace.explorer', 'student_workflow.scholarship_detail'] %}aria-current="page"{% endif %} href="{{ url_for('workspace.explorer') }}"><span class="nav-icon" aria-hidden="true">⌕</span><span>Scholarship explorer</span></a>
+        <a class="nav-link {% if request.endpoint == 'workspace.eligibility' %}active{% endif %}" {% if request.endpoint == 'workspace.eligibility' %}aria-current="page"{% endif %} href="{{ url_for('workspace.eligibility') }}"><span class="nav-icon" aria-hidden="true">✓</span><span>Eligibility checker</span></a>
+        <a class="nav-link {% if request.endpoint == 'student_workflow.saved' %}active{% endif %}" {% if request.endpoint == 'student_workflow.saved' %}aria-current="page"{% endif %} href="{{ url_for('student_workflow.saved') }}"><span class="nav-icon" aria-hidden="true">♡</span><span>Saved scholarships</span></a>
+        <a class="nav-link {% if request.endpoint in ['student_workflow.tracker', 'student_workflow.update_application'] %}active{% endif %}" {% if request.endpoint in ['student_workflow.tracker', 'student_workflow.update_application'] %}aria-current="page"{% endif %} href="{{ url_for('student_workflow.tracker') }}"><span class="nav-icon" aria-hidden="true">▤</span><span>Application tracker</span></a>
+      </nav>
+      <div class="sidebar-overline sidebar-overline-lower">YOUR SPACE</div>
+      <nav class="side-nav" aria-label="Your account">
+        <a class="nav-link {% if request.endpoint == 'assistant.chat_page' %}active{% endif %}" {% if request.endpoint == 'assistant.chat_page' %}aria-current="page"{% endif %} href="{{ url_for('assistant.chat_page') }}"><span class="nav-icon" aria-hidden="true">✦</span><span>Scholarship assistant</span><span class="nav-tag">AI</span></a>
+        <a class="nav-link {% if request.endpoint == 'student_workflow.settings' %}active{% endif %}" {% if request.endpoint == 'student_workflow.settings' %}aria-current="page"{% endif %} href="{{ url_for('student_workflow.settings') }}"><span class="nav-icon" aria-hidden="true">⚙</span><span>Settings</span></a>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <a class="sidebar-tip" href="{{ url_for('workspace.profile') }}"><span class="tip-icon" aria-hidden="true">✦</span><strong>Make your matches count</strong><span>Complete your profile to get clearer eligibility guidance.</span><span class="tip-link">Update profile <b>→</b></span></a>
+      <div class="sidebar-user">
+        {% if current_user.picture_url %}<img class="avatar avatar-small" src="{{ current_user.picture_url }}" alt="" referrerpolicy="no-referrer">{% else %}<span class="avatar avatar-small avatar-fallback">{{ current_user.name[:1]|upper }}</span>{% endif %}
+        <div class="user-meta"><strong>{{ current_user.name }}</strong><span>Student account</span></div>
+        <form action="{{ url_for('auth.logout') }}" method="post" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-button logout-button" aria-label="Sign out" title="Sign out">↗</button></form>
+      </div>
+    </aside>
+    <div class="mobile-shade" data-close-sidebar></div>
+    <div class="main-column">
+      <header class="app-topbar">
+        <button class="icon-button menu-toggle" data-toggle-sidebar aria-label="Open navigation" aria-controls="app-sidebar" aria-expanded="false">☰</button>
+        <div class="topbar-context"><span class="topbar-kicker">EDUBRIDGE / STUDENT PORTAL</span><div class="breadcrumb"><strong>{% block breadcrumb %}Overview{% endblock %}</strong><span class="breadcrumb-dot" aria-hidden="true"></span><span class="secure-indicator"><i></i> Private workspace</span></div></div>
+        <div class="topbar-right"><span class="topbar-date">{{ current_year }}</span>{% if current_user.picture_url %}<img class="avatar avatar-top" src="{{ current_user.picture_url }}" alt="" referrerpolicy="no-referrer">{% else %}<span class="avatar avatar-top avatar-fallback">{{ current_user.name[:1]|upper }}</span>{% endif %}</div>
+      </header>
+      <main class="app-content" id="main-content" tabindex="-1">
+        {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash flash-{{ category }}" role="{% if category == 'error' %}alert{% else %}status{% endif %}" aria-live="{% if category == 'error' %}assertive{% else %}polite{% endif %}"><span>{{ message }}</span><button type="button" class="flash-close" aria-label="Dismiss">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="app-footer"><span>© {{ current_year }} EduBridge</span><span>Built to make opportunity easier to navigate.</span></footer>
+    </div>
+  </div>
+  {% else %}
+    {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="public-flash-wrap">{% for category, message in messages %}<div class="flash flash-{{ category }}" role="{% if category == 'error' %}alert{% else %}status{% endif %}" aria-live="{% if category == 'error' %}assertive{% else %}polite{% endif %}"><span>{{ message }}</span><button type="button" class="flash-close" aria-label="Dismiss">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
+    {% block public_content %}{% endblock %}
+  {% endif %}
+</body>
+</html>
