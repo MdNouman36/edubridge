@@ -5,6 +5,7 @@ from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_te
 from extensions import db
 from models import AssistantConversation, AssistantMessage, AssistantRequestEvent
 from routes.auth import csrf_valid, login_required
+from routes.student_workflow import AI_DATA_CONSENT_VERSION
 from services.assistant_context import build_assistant_context, conversation_history
 from services.assistant_service import (
     AssistantConfigurationError,
@@ -82,6 +83,15 @@ def send_message():
     message = message.strip()
     if len(message) > MAX_MESSAGE_LENGTH:
         return jsonify({"error": f"Messages can be up to {MAX_MESSAGE_LENGTH} characters."}), 400
+
+    if (
+        not g.current_user.ai_data_consent_at
+        or g.current_user.ai_data_consent_version != AI_DATA_CONSENT_VERSION
+    ):
+        return jsonify({
+            "error": "Please review and accept the AI privacy notice in Settings before using the assistant.",
+            "consent_required": True,
+        }), 403
 
     conversation = None
     conversation_key = data.get("conversation_id")

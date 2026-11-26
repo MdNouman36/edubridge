@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -15,6 +16,7 @@ from models import (
     User,
 )
 from services.assistant_context import build_assistant_context
+AI_DATA_CONSENT_VERSION = "2026-11-26-v1"
 from services.assistant_service import (
     AssistantConfigurationError,
     AssistantProviderError,
@@ -41,6 +43,9 @@ class EduBridgeStageFourTests(unittest.TestCase):
         self.other_client = self.app.test_client()
         self.user = User(google_sub="stage4-user-one", email="stage4-one@example.edu", name="Asha Student")
         self.other_user = User(google_sub="stage4-user-two", email="stage4-two@example.edu", name="Ravi Student")
+        for test_user in (self.user, self.other_user):
+            test_user.ai_data_consent_at = datetime.now(timezone.utc)
+            test_user.ai_data_consent_version = AI_DATA_CONSENT_VERSION
         db.session.add_all([self.user, self.other_user])
         db.session.flush()
         self.user_id = self.user.id
@@ -88,6 +93,73 @@ class EduBridgeStageFourTests(unittest.TestCase):
             "/workspace/assistant",
             json={"message": message, "conversation_id": conversation_id},
             headers={"X-CSRF-Token": token},
+        )
+
+    def test_ai_request_is_blocked_without_consent(self):
+        self.user.ai_data_consent_at = None
+        self.user.ai_data_consent_version = None
+        db.session.commit()
+
+        token = self.csrf(self.client)
+        response = self.post_message(self.client, token, "Which scholarships match my profile?")
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(response.json["consent_required"])
+        self.assertEqual(AssistantConversation.query.filter_by(user_id=self.user_id).count(), 0)
+        self.assertEqual(AssistantRequestEvent.query.filter_by(user_id=self.user_id).count(), 0)
+
+    def test_account_deletion_removes_private_records_and_preserves_catalog(self):
+        db.session.add_all([
+            SavedScholarship(
+                user_id=self.user_id,
+                scholarship_id=self.scholarship.id,
+            ),
+            ScholarshipApplication(
+                user_id=self.user_id,
+                scholarship_id=self.scholarship.id,
+                status="Preparing Documents",
+            ),
+            AssistantConversation(
+                user_id=self.user_id,
+                title="Private conversation",
+            ),
+            AssistantRequestEvent(user_id=self.user_id),
+        ])
+        db.session.commit()
+
+        token = self.csrf(self.client)
+
+        invalid = self.client.post(
+            "/workspace/settings/delete-account",
+            data={"csrf_token": token, "confirm_delete": "delete"},
+        )
+        self.assertEqual(invalid.status_code, 302)
+        self.assertIsNotNone(db.session.get(User, self.user_id))
+
+        response = self.client.post(
+            "/workspace/settings/delete-account",
+            data={"csrf_token": token, "confirm_delete": "DELETE"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIsNone(db.session.get(User, self.user_id))
+        self.assertEqual(
+            StudentProfile.query.filter_by(user_id=self.user_id).count(), 0
+        )
+        self.assertEqual(
+            SavedScholarship.query.filter_by(user_id=self.user_id).count(), 0
+        )
+        self.assertEqual(
+            ScholarshipApplication.query.filter_by(user_id=self.user_id).count(), 0
+        )
+        self.assertEqual(
+            AssistantConversation.query.filter_by(user_id=self.user_id).count(), 0
+        )
+        self.assertEqual(
+            AssistantRequestEvent.query.filter_by(user_id=self.user_id).count(), 0
+        )
+        self.assertIsNotNone(
+            Scholarship.query.filter_by(id=self.scholarship.id).first()
         )
 
     def test_assistant_page_requires_login_and_dashboard_links_to_it(self):

@@ -7,8 +7,56 @@
   <div class="settings-layout">
     <div class="settings-main-column">
       <section class="settings-card" aria-labelledby="account-info-title"><div class="settings-card-heading"><span class="settings-icon">◉</span><div><div class="eyebrow">SIGNED-IN ACCOUNT</div><h2 id="account-info-title">Account information</h2></div></div><dl class="settings-account-list"><div><dt>Full name</dt><dd>{{ account.name }}</dd></div><div><dt>Email address</dt><dd>{{ account.email }}</dd></div><div><dt>Account created</dt><dd>{{ account.created_at.strftime('%d %B %Y') if account.created_at else 'Available after next sign-in' }}</dd></div><div><dt>Sign-in method</dt><dd><span class="account-provider-dot"></span>Google account</dd></div></dl><a class="settings-card-link" href="{{ url_for('workspace.profile') }}">Manage student details <span>→</span></a></section>
-      <section class="settings-card privacy-settings-card" aria-labelledby="privacy-title"><div class="settings-card-heading"><span class="settings-icon settings-icon-blue">◇</span><div><div class="eyebrow">YOUR INFORMATION</div><h2 id="privacy-title">Privacy and data</h2></div></div><div class="privacy-intro"><strong>Your profile, saved scholarships, tracker details, and assistant conversations are private to your EduBridge account.</strong><p>Your information is associated with your account. EduBridge does not publish it or share it with scholarship providers.</p></div><div class="privacy-detail-grid"><div><span class="privacy-detail-icon">◉</span><div><strong>Student profile</strong><p>View or update the information used for scholarship comparisons.</p></div><a href="{{ url_for('workspace.profile') }}">Review profile ↗</a></div><div><span class="privacy-detail-icon privacy-icon-violet">✦</span><div><strong>AI assistant</strong><p>Messages are sent to Google Gemini to prepare a reply. OAuth credentials and API keys are not shown here.</p></div><a href="{{ url_for('assistant.chat_page') }}">Open conversations ↗</a></div><div><span class="privacy-detail-icon privacy-icon-cyan">♡</span><div><strong>Saved scholarships</strong><p>Your shortlist is account-specific and can be changed at any time.</p></div><a href="{{ url_for('student_workflow.saved') }}">View saved items ↗</a></div><div><span class="privacy-detail-icon privacy-icon-amber">▤</span><div><strong>Application tracker</strong><p>Tracker status is your private progress note. EduBridge does not submit applications.</p></div><a href="{{ url_for('student_workflow.tracker') }}">Open tracker ↗</a></div></div></section>
+      <section class="settings-card privacy-settings-card" aria-labelledby="privacy-title"><div class="settings-card-heading"><span class="settings-icon settings-icon-blue">◇</span><div><div class="eyebrow">YOUR INFORMATION</div><h2 id="privacy-title">Privacy and data</h2></div></div><div class="privacy-intro"><strong>Your profile, saved scholarships, tracker details, and assistant conversations are private to your EduBridge account.</strong><p>Your information is associated with your account. EduBridge does not publish it or share it with scholarship providers.</p></div><div class="privacy-detail-grid"><div><span class="privacy-detail-icon">◉</span><div><strong>Student profile</strong><p>View or update the information used for scholarship comparisons.</p></div><a href="{{ url_for('workspace.profile') }}">Review profile ↗</a></div><div><span class="privacy-detail-icon privacy-icon-violet">✦</span><div><strong>AI assistant</strong><p>Messages are sent to Google Gemini to prepare a reply. OAuth credentials and API keys are not shown here.</p></div><a href="{{ url_for('assistant.chat_page') }}">Open conversations ↗</a></div><div><span class="privacy-detail-icon privacy-icon-cyan">♡</span><div><strong>Saved scholarships</strong><p>Your shortlist is account-specific and can be changed at any time.</p></div><a href="{{ url_for('student_workflow.saved') }}">View saved items ↗</a></div><div><span class="privacy-detail-icon privacy-icon-amber">▤</span><div><strong>Application tracker</strong><p>Tracker status is your private progress note. EduBridge does not submit applications.</p></div><a href="{{ url_for('student_workflow.tracker') }}">Open tracker ↗</a></div></div>
+      <div class="privacy-intro" style="margin-top: 1.5rem;">
+        <strong>AI assistant consent</strong>
+        <p>EduBridge uses Google Gemini to generate assistant replies. Before enabling it, please review what may be sent:</p>
+        <ul>
+          <li>Your current message and up to 10 recent conversation messages.</li>
+          <li>For scholarship matching: relevant profile details such as age, gender, state, education level, course, academic year, marks or CGPA, annual family income, category, and disability status.</li>
+          <li>For career or education questions: relevant education details such as education level, course, academic year, and institution.</li>
+          <li>Relevant scholarship information and, for some questions, saved scholarship or application-tracker summaries.</li>
+        </ul>
+        <p>Assistant conversations are stored in your EduBridge account. You can delete individual conversations. Revoking consent stops future assistant requests, but cannot recall information already sent to Google. EduBridge does not make claims here about Google's separate data-retention practices.</p>
+        {% if account.ai_data_consent_at and account.ai_data_consent_version == ai_consent_version %}
+          <p><strong>Current status:</strong> AI assistant enabled. Consent recorded on {{ account.ai_data_consent_at.strftime('%d %B %Y') }}.</p>
+          <form method="post" action="{{ url_for('student_workflow.update_ai_consent') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="revoke">
+            <button type="submit" class="button button-secondary">Revoke AI consent</button>
+          </form>
+        {% else %}
+          <p><strong>Current status:</strong> AI assistant disabled until you opt in. Other EduBridge features remain available.</p>
+          <form method="post" action="{{ url_for('student_workflow.update_ai_consent') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="accept">
+            <label style="display:block; margin: 1rem 0;">
+              <input type="checkbox" name="confirm_ai_consent" value="yes" required>
+              I have read this notice and agree to send the relevant information described above to Google Gemini when I use the AI assistant.
+            </label>
+            <button type="submit" class="button button-primary">Enable AI assistant</button>
+          </form>
+        {% endif %}
+      </div>
+</section>
     </div>
+
+      <section class="settings-card" aria-labelledby="delete-account-title">
+        <div class="settings-card-heading">
+          <div>
+            <div class="eyebrow">DANGER ZONE</div>
+            <h2 id="delete-account-title">Delete your EduBridge account</h2>
+          </div>
+        </div>
+        <p>This permanently deletes your EduBridge account, student profile, saved scholarships, application tracker records, and assistant conversations. It does not delete your Google account. Existing backups may retain data until their scheduled expiry.</p>
+        <form method="post" action="{{ url_for('student_workflow.delete_account') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="confirm-delete-account">Type DELETE to confirm:</label>
+          <input id="confirm-delete-account" name="confirm_delete" type="text" required autocomplete="off" placeholder="DELETE">
+          <button type="submit" class="button button-secondary">Permanently delete account</button>
+        </form>
+      </section>
+
     <aside class="settings-side-column"><section class="settings-security-card"><span class="security-shield">✓</span><div class="eyebrow">ACCOUNT SECURITY</div><h2>Sign in securely</h2><p>Your account uses Google sign-in. EduBridge never asks for or stores your Google password.</p><div class="security-check-row"><span>✓</span>Private profile and records</div><div class="security-check-row"><span>✓</span>Protected sign-in session</div></section><section class="settings-logout-card"><div><div class="eyebrow">FINISH YOUR SESSION</div><h2>Sign out</h2><p>End this session on the current device.</p></div><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="button button-secondary">Sign out <span>↗</span></button></form></section></aside>
   </div>
 </div>

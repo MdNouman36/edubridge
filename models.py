@@ -30,6 +30,8 @@ class User(db.Model):
     picture_url = db.Column(db.String(2048))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
     last_login_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    ai_data_consent_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    ai_data_consent_version = db.Column(db.String(32), nullable=True)
 
     profile = db.relationship(
         "StudentProfile", back_populates="user", uselist=False,

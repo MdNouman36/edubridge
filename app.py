@@ -134,6 +134,8 @@ def create_app(test_config=None):
         db.create_all()
         from services.application_migration import migrate_application_tracker_schema
         migrate_application_tracker_schema(db.engine)
+        from services.privacy_migration import migrate_privacy_consent_schema
+        migrate_privacy_consent_schema(db.engine)
         from services.scholarship_service import sync_catalog
         sync_catalog()
 

@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime, timezone
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
 from sqlalchemy.exc import IntegrityError
 
 from extensions import db
@@ -9,6 +9,7 @@ from models import (
     SavedScholarship,
     Scholarship,
     ScholarshipApplication,
+    User,
 )
 from routes.auth import csrf_valid, login_required
 from services.application_tracking import ACTIVE_APPLICATION_STATUSES, deadline_summary
@@ -256,7 +257,73 @@ def delete_application(application_id):
     return redirect(url_for("student_workflow.tracker"))
 
 
+AI_DATA_CONSENT_VERSION = "2026-11-26-v1"
+
+
 @student_workflow_bp.get("/workspace/settings")
 @login_required
 def settings():
-    return render_template("settings.html", account=g.current_user)
+    return render_template(
+        "settings.html",
+        account=g.current_user,
+        ai_consent_version=AI_DATA_CONSENT_VERSION,
+    )
+
+
+@student_workflow_bp.post("/workspace/settings/ai-consent")
+@login_required
+def update_ai_consent():
+    if not _check_csrf():
+        return redirect(url_for("student_workflow.settings"))
+
+    action = request.form.get("action", "")
+
+    if action == "accept":
+        if request.form.get("confirm_ai_consent") != "yes":
+            flash("Please confirm the AI privacy notice before enabling the assistant.", "error")
+            return redirect(url_for("student_workflow.settings"))
+
+        g.current_user.ai_data_consent_at = datetime.now(timezone.utc)
+        g.current_user.ai_data_consent_version = AI_DATA_CONSENT_VERSION
+        flash("AI assistant consent enabled. You can revoke it here at any time.", "success")
+
+    elif action == "revoke":
+        g.current_user.ai_data_consent_at = None
+        g.current_user.ai_data_consent_version = None
+        flash("AI assistant consent revoked. Future AI requests will be blocked.", "success")
+
+    else:
+        flash("Invalid privacy preference. Please try again.", "error")
+        return redirect(url_for("student_workflow.settings"))
+
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        flash("We couldn't update your privacy preference. Please try again.", "error")
+
+    return redirect(url_for("student_workflow.settings"))
+
+@student_workflow_bp.post("/workspace/settings/delete-account")
+@login_required
+def delete_account():
+    if not _check_csrf():
+        return redirect(url_for("student_workflow.settings"))
+
+    if request.form.get("confirm_delete", "").strip() != "DELETE":
+        flash('Type DELETE exactly to confirm account deletion.', "error")
+        return redirect(url_for("student_workflow.settings"))
+
+    account = User.query.filter_by(id=g.current_user.id).first_or_404()
+
+    try:
+        db.session.delete(account)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        flash("Account deletion failed. Please try again.", "error")
+        return redirect(url_for("student_workflow.settings"))
+
+    session.clear()
+    flash("Your EduBridge account and associated records have been deleted.", "success")
+    return redirect(url_for("auth.login"))
