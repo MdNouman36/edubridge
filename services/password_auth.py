@@ -9,6 +9,7 @@ import secrets
 from flask import current_app
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.dialects.postgresql import insert as postgresql_insertss
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from extensions import db
@@ -151,7 +152,8 @@ def consume_rate_limit(action, subjects, *, window_seconds, limit_by_scope):
                 f"auth-v2:{action}:{scope}:{normalized}".encode("utf-8"),
                 hashlib.sha256,
             ).hexdigest()
-            statement = sqlite_insert(AuthRateLimitBucket).values(
+            insert_function = postgresql_insert if db.engine.dialect.name == "postgresql" else sqlite_insert
+            statement = insert_function(AuthRateLimitBucket).values(
                 action=action,
                 key_hash=digest,
                 window_start=window_start,
