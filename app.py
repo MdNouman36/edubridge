@@ -235,8 +235,9 @@ def create_app(test_config=None):
         from services.admin_migration import migrate_admin_scholarship_schema
         migrate_admin_scholarship_schema(db.engine)
         migrate_admin_control_schema(db.engine)
-        from services.scholarship_service import sync_catalog
-        sync_catalog()
+        if os.getenv("EDUBRIDGE_SYNC_CATALOG_ON_STARTUP", "true").lower() == "true":
+            from services.scholarship_service import sync_catalog
+            sync_catalog()
 
     return app
 
