@@ -58,7 +58,7 @@ def enable_sqlite_foreign_keys(connection, _record):
 def create_app(test_config=None):
     # Vercel's deployment directory is read-only.
     # Use its writable temporary directory for Flask instance files.
-    if os.getenv("VERCEL") == "1":
+    if os.getenv("VERCEL") == "1" or os.getenv("VERCEL_ENV"):
         app = Flask(
             __name__,
             instance_relative_config=True,
