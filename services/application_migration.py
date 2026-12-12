@@ -23,7 +23,7 @@ def migrate_application_tracker_schema(engine):
     scholarship links, notes and timestamps while translating old status names.
     """
     if engine.dialect.name != "sqlite":
-        raise RuntimeError("The EduBridge application tracker migration currently supports SQLite only.")
+      return False
 
     raw = engine.raw_connection()
     cursor = raw.cursor()
