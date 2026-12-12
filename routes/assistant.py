@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import re
 
 from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_template, request, url_for
 
@@ -18,6 +19,12 @@ from services.assistant_service import (
 assistant_bp = Blueprint("assistant", __name__)
 MAX_MESSAGE_LENGTH = 2000
 HISTORY_PAGE_LIMIT = 30
+
+
+def _normalized_source_name(value):
+    return " ".join(re.sub(r"[^\\w]+", " ", str(value or "").casefold()).split())
+
+
 
 
 def _consume_request_quota(user_id):
@@ -135,6 +142,8 @@ def send_message():
         db.session.add(conversation)
         db.session.flush()
 
+    # Context selection already limits sources to relevant catalog records.
+    # Do not require Gemini to repeat the exact catalog title in its answer.
     sources = context.get("sources", [])[:6]
     db.session.add_all([
         AssistantMessage(conversation_id=conversation.id, role="user", content=message),

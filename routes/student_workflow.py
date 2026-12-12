@@ -133,7 +133,7 @@ def remove_saved_scholarship(scholarship_id):
 @student_workflow_bp.get("/workspace/scholarships/<int:scholarship_id>")
 @login_required
 def scholarship_detail(scholarship_id):
-    scholarship = Scholarship.query.filter_by(id=scholarship_id, active=True).first_or_404()
+    scholarship = Scholarship.query.filter_by(id=scholarship_id).first_or_404()
     saved = SavedScholarship.query.filter_by(
         user_id=g.current_user.id,
         scholarship_id=scholarship.id,
@@ -142,6 +142,8 @@ def scholarship_detail(scholarship_id):
         user_id=g.current_user.id,
         scholarship_id=scholarship.id,
     ).first()
+    if not scholarship.active and not saved and application is None:
+        abort(404)
     eligibility = evaluate_scholarship(g.current_user.profile, scholarship)
     return render_template(
         "scholarship_detail.html",

@@ -1,0 +1,13 @@
+{% extends "auth_base.html" %}
+{% block title %}Resend verification{% endblock %}
+{% block auth_card %}
+<div class="auth-heading"><div class="auth-icon" aria-hidden="true">✉</div><div class="eyebrow">EMAIL VERIFICATION</div><h2>Request a new link</h2><p>Enter your account email. If you set a password, enter it below. Leave the password blank if this account does not have one yet.</p></div>
+<form class="auth-form" method="post" action="{{ url_for('auth.resend_verification') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="form-field"><label for="resend-email">Email address</label><input id="resend-email" type="email" name="email" autocomplete="email" maxlength="320" required></div>
+  <div class="form-field"><label for="resend-password">Password <span class="optional-label">(if set)</span></label><input id="resend-password" type="password" name="password" autocomplete="current-password"></div>
+  <button class="button button-primary auth-submit" type="submit">Send verification link</button>
+</form>
+<p class="auth-terms">For privacy, the result does not confirm whether an account exists or whether delivery succeeded.</p>
+<p class="auth-register"><a href="{{ url_for('auth.login') }}">Return to sign in</a></p>
+{% endblock %}

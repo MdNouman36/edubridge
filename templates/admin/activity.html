@@ -1,0 +1,13 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Activity logs{% endblock %}
+{% block breadcrumb %}Activity logs{% endblock %}
+{% block content %}
+<section class="ap-page-heading"><div><span class="ap-eyebrow">ADMINISTRATIVE AUDIT</span><h1>Activity logs</h1><p>Successful administrative changes are recorded with the change and action in the same database transaction.</p></div><span class="ap-count-chip">{{ pagination.total }} events</span></section>
+<form class="ap-filter ap-audit-filter" method="get" action="{{ url_for('admin.activity') }}"><label><span>Action</span><input type="text" name="action" value="{{ filters.action }}" maxlength="100" placeholder="e.g. scholarship.edit"></label><label><span>From</span><input type="date" name="start" value="{{ filters.start }}"></label><label><span>Through</span><input type="date" name="end" value="{{ filters.end }}"></label><button class="button button-primary" type="submit">Filter log</button></form>
+<section class="ap-panel" aria-label="Administrative audit events">
+{% if events %}<div class="ap-audit-list">{% for event in events %}<article class="ap-audit-event"><div class="ap-audit-top"><div><span class="ap-status ap-status-good">{{ event.outcome|title }}</span><strong>{{ event.action }}</strong></div><time datetime="{{ event.created_at.isoformat() }}">{{ event.created_at.strftime('%d %b %Y, %H:%M UTC') }}</time></div><div class="ap-audit-meta"><span>Admin: {{ event.actor_email }} (account #{{ event.actor_user_id }})</span><span>Target: {{ event.target_type }}{% if event.target_id %} #{{ event.target_id }}{% endif %}</span></div>{% if event.changes %}<details><summary>View recorded changes</summary><pre>{{ event.changes|tojson(indent=2) }}</pre></details>{% endif %}</article>{% endfor %}</div>
+<nav class="ap-pagination" aria-label="Audit log pages"><span>Page {{ pagination.page }} of {{ pagination.pages }}</span><div>{% if pagination.page > 1 %}<a class="button button-secondary button-small" href="{{ url_for('admin.activity', action=filters.action, start=filters.start, end=filters.end, page=pagination.page - 1) }}">Previous</a>{% endif %}{% if pagination.page < pagination.pages %}<a class="button button-secondary button-small" href="{{ url_for('admin.activity', action=filters.action, start=filters.start, end=filters.end, page=pagination.page + 1) }}">Next</a>{% endif %}</div></nav>
+{% else %}<div class="ap-empty"><span aria-hidden="true">◷</span><h2>No administrative events found</h2><p>Successful scholarship and account access changes appear here.</p></div>{% endif %}
+</section>
+<p class="ap-privacy-note">The application provides no edit or delete route for audit entries. Direct database-file access remains an operator-level trust boundary.</p>
+{% endblock %}

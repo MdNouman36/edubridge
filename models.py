@@ -24,14 +24,18 @@ class User(db.Model):
     __tablename__ = "users"
 
     id = db.Column(db.Integer, primary_key=True)
-    google_sub = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    google_sub = db.Column(db.String(255), unique=True, nullable=True, index=True)
     email = db.Column(db.String(320), unique=True, nullable=False, index=True)
     name = db.Column(db.String(160), nullable=False)
     picture_url = db.Column(db.String(2048))
+    password_hash = db.Column(db.String(512), nullable=True)
+    email_verified_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    auth_version = db.Column(db.Integer, nullable=False, default=1, server_default="1")
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
     last_login_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
     ai_data_consent_at = db.Column(db.DateTime(timezone=True), nullable=True)
     ai_data_consent_version = db.Column(db.String(32), nullable=True)
+    is_suspended = db.Column(db.Boolean, nullable=False, default=False, server_default="0")
 
     profile = db.relationship(
         "StudentProfile", back_populates="user", uselist=False,
@@ -94,12 +98,19 @@ class Scholarship(db.Model):
     deadline = db.Column(db.Date)
     information_verified = db.Column(db.Boolean, nullable=False, default=False)
     active = db.Column(db.Boolean, nullable=False, default=True, index=True)
+    admin_managed = db.Column(db.Boolean, nullable=False, default=False)
+    catalog_source_key = db.Column(db.String(600))
     source_checked_at = db.Column(db.Date)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
 
     saved_by = db.relationship("SavedScholarship", back_populates="scholarship", cascade="all, delete-orphan")
     applications = db.relationship("ScholarshipApplication", back_populates="scholarship", cascade="all, delete-orphan")
+    source_records = db.relationship(
+        "ScholarshipSourceRecord",
+        back_populates="scholarship",
+        passive_deletes=True,
+    )
 
 
 class SavedScholarship(db.Model):
@@ -185,3 +196,191 @@ class AssistantRequestEvent(db.Model):
     requested_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
 
     user = db.relationship("User", back_populates="assistant_request_events")
+
+
+class AuthenticationToken(db.Model):
+    """Single-use verification and password-reset token digest."""
+
+    __tablename__ = "authentication_tokens"
+    __table_args__ = (
+        CheckConstraint(
+            "purpose IN ('email_verification', 'password_reset')",
+            name="ck_authentication_token_purpose",
+        ),
+        Index("ix_authentication_token_user_purpose", "user_id", "purpose"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    purpose = db.Column(db.String(24), nullable=False)
+    token_hash = db.Column(db.String(64), nullable=False, unique=True, index=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    used_at = db.Column(db.DateTime(timezone=True))
+
+
+class AuthRateLimitBucket(db.Model):
+    """Short-lived auth throttling counters keyed by HMAC, never raw identity."""
+
+    __tablename__ = "auth_rate_limit_buckets"
+    __table_args__ = (
+        UniqueConstraint("action", "key_hash", "window_start", name="uq_auth_rate_bucket_window"),
+        Index("ix_auth_rate_bucket_window", "window_start"),
+        CheckConstraint("count >= 0", name="ck_auth_rate_bucket_count"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    action = db.Column(db.String(32), nullable=False)
+    key_hash = db.Column(db.String(64), nullable=False)
+    window_start = db.Column(db.DateTime(timezone=True), nullable=False)
+    count = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+
+
+class AdminAuditEvent(db.Model):
+    """Minimal administrative audit event kept separate from student-owned rows."""
+    __tablename__ = "admin_audit_events"
+    __table_args__ = (
+        Index("ix_admin_audit_created_id", "created_at", "id"),
+        Index("ix_admin_audit_action_created", "action", "created_at"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    # Snapshots deliberately have no FK so account deletion cannot erase the audit trail.
+    actor_user_id = db.Column(db.Integer, nullable=False)
+    actor_email = db.Column(db.String(320), nullable=False)
+    action = db.Column(db.String(100), nullable=False)
+    target_type = db.Column(db.String(60), nullable=False)
+    target_id = db.Column(db.Integer)
+    outcome = db.Column(db.String(20), nullable=False, default="success")
+    changes = db.Column(db.JSON, nullable=False, default=dict)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+
+class CatalogSyncState(db.Model):
+    """Single-row status for the most recent scholarship catalog synchronization."""
+    __tablename__ = "catalog_sync_state"
+
+    id = db.Column(db.Integer, primary_key=True)
+    last_attempt_at = db.Column(db.DateTime(timezone=True))
+    last_success_at = db.Column(db.DateTime(timezone=True))
+    last_status = db.Column(db.String(20), nullable=False, default="unknown")
+    record_count = db.Column(db.Integer)
+    error_code = db.Column(db.String(80))
+
+
+class ScholarshipSourceRecord(db.Model):
+    """Stable identity and latest observed facts for one official source entry."""
+
+    __tablename__ = "scholarship_source_records"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_id", "external_scheme_id",
+            name="uq_scholarship_source_external_id",
+        ),
+        Index("ix_source_record_scholarship", "scholarship_id"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    source_id = db.Column(db.String(80), nullable=False)
+    external_scheme_id = db.Column(db.String(600), nullable=False)
+    identity_kind = db.Column(db.String(40), nullable=False)
+    scholarship_id = db.Column(
+        db.Integer,
+        db.ForeignKey("scholarships.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    source_url = db.Column(db.String(2048), nullable=False)
+    specification_url = db.Column(db.String(2048))
+    faq_url = db.Column(db.String(2048))
+    content_hash = db.Column(db.String(64), nullable=False)
+    observed_data = db.Column(db.JSON, nullable=False, default=dict)
+    first_seen_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    last_seen_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    last_checked_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+
+    scholarship = db.relationship("Scholarship", back_populates="source_records")
+
+
+class CatalogSyncRun(db.Model):
+    """One explicit dry-run or synchronization attempt for a fixed source."""
+
+    __tablename__ = "catalog_sync_runs"
+    __table_args__ = (
+        Index("ix_catalog_sync_run_source_started", "source_id", "started_at"),
+        CheckConstraint(
+            "run_type IN ('dry_run', 'sync')",
+            name="ck_catalog_sync_run_type",
+        ),
+        CheckConstraint(
+            "status IN ('running', 'success', 'failure')",
+            name="ck_catalog_sync_run_status",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    source_id = db.Column(db.String(80), nullable=False)
+    run_type = db.Column(db.String(20), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="running")
+    started_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    finished_at = db.Column(db.DateTime(timezone=True))
+    http_status = db.Column(db.Integer)
+    discovered_count = db.Column(db.Integer, nullable=False, default=0)
+    new_count = db.Column(db.Integer, nullable=False, default=0)
+    changed_count = db.Column(db.Integer, nullable=False, default=0)
+    unchanged_count = db.Column(db.Integer, nullable=False, default=0)
+    invalid_count = db.Column(db.Integer, nullable=False, default=0)
+    duplicate_count = db.Column(db.Integer, nullable=False, default=0)
+    proposal_count = db.Column(db.Integer, nullable=False, default=0)
+    error_code = db.Column(db.String(80))
+
+
+class ScholarshipChangeProposal(db.Model):
+    """A reviewable candidate; it never changes student-facing data by itself."""
+
+    __tablename__ = "scholarship_change_proposals"
+    __table_args__ = (
+        Index("ix_scholarship_proposal_status_created", "status", "created_at"),
+        Index("ix_scholarship_proposal_record_hash", "source_record_id", "candidate_hash"),
+        CheckConstraint(
+            "proposal_type IN ('new', 'update')",
+            name="ck_scholarship_proposal_type",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected')",
+            name="ck_scholarship_proposal_status",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    source_record_id = db.Column(
+        db.Integer,
+        db.ForeignKey("scholarship_source_records.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    run_id = db.Column(
+        db.Integer,
+        db.ForeignKey("catalog_sync_runs.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    scholarship_id = db.Column(
+        db.Integer,
+        db.ForeignKey("scholarships.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    proposal_type = db.Column(db.String(20), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    candidate_hash = db.Column(db.String(64), nullable=False)
+    proposed_data = db.Column(db.JSON, nullable=False, default=dict)
+    changes = db.Column(db.JSON, nullable=False, default=dict)
+    duplicate_candidate_ids = db.Column(db.JSON, nullable=False, default=list)
+    duplicate_proposal_ids = db.Column(db.JSON, nullable=False, default=list)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    reviewed_at = db.Column(db.DateTime(timezone=True))
+    reviewed_by_user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    source_record = db.relationship("ScholarshipSourceRecord")
+    scholarship = db.relationship("Scholarship")

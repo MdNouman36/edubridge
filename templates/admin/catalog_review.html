@@ -1,0 +1,52 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Official source review{% endblock %}
+{% block breadcrumb %}Source review{% endblock %}
+{% block content %}
+<div class="admin-page">
+  <div class="page-heading-row admin-heading">
+    <div><div class="eyebrow">OFFICIAL CATALOG / AUTOMATION</div><h1>Source review</h1><p>Scraped facts remain private to the Admin Portal until an administrator reviews them.</p></div>
+    <a class="button button-secondary" href="{{ url_for('admin.scholarships') }}">Scholarship catalog</a>
+  </div>
+
+  <aside class="official-disclaimer admin-disclaimer">
+    <strong>Review before publishing</strong>
+    <p>New or changed source records are approved as inactive and unverified. The source pages do not provide a verified application URL for every scheme, so a new record needs an administrator-confirmed official HTTPS link. Scholarship benefits and eligibility are never inferred by the scraper.</p>
+  </aside>
+
+  <section class="surface-card admin-table-card" aria-labelledby="catalog-proposals-heading">
+    <div class="admin-table-heading"><div><div class="eyebrow">AWAITING REVIEW</div><h2 id="catalog-proposals-heading">{{ proposals|length }} pending {{ 'proposal' if proposals|length == 1 else 'proposals' }}</h2></div></div>
+    {% if proposals %}
+      <div class="admin-table-scroll"><table class="admin-table"><thead><tr><th scope="col">Scholarship candidate</th><th scope="col">Source identity</th><th scope="col">Type</th><th scope="col">Observed deadline</th><th scope="col">Review</th></tr></thead><tbody>
+      {% for proposal in proposals %}
+        {% set candidate = proposal.proposed_data or {} %}
+        <tr>
+          <td><strong>{{ candidate.get('name', 'Unnamed source record') }}</strong><small>{{ candidate.get('provider', 'Provider not found') }}</small></td>
+          <td><span>{{ proposal.source_record.source_id }}</span><small>{{ proposal.source_record.external_scheme_id }}</small></td>
+          <td><span class="admin-source-pill admin-source-unverified">{{ proposal.proposal_type|title }}</span></td>
+          <td>{% set window = candidate.get('application_window', {}) %}{% if window.get('student_deadline') %}<time>{{ window.get('student_deadline') }} · student deadline</time>{% else %}<span class="admin-muted">Not listed</span>{% endif %}</td>
+          <td><a class="button button-secondary button-small" href="{{ url_for('admin.catalog_proposal', proposal_id=proposal.id) }}">Review</a></td>
+        </tr>
+      {% endfor %}
+      </tbody></table></div>
+    {% else %}
+      <div class="empty-state admin-empty"><span class="empty-illustration">✓</span><h2>No pending source proposals</h2><p>Run a dry-run or synchronization command from the project terminal. A real sync queues candidates here without publishing them.</p></div>
+    {% endif %}
+  </section>
+
+  <section class="surface-card admin-table-card" aria-labelledby="catalog-runs-heading">
+    <div class="admin-table-heading"><div><div class="eyebrow">SOURCE HISTORY</div><h2 id="catalog-runs-heading">Recent synchronization runs</h2></div></div>
+    {% if runs %}
+      <div class="admin-table-scroll"><table class="admin-table"><thead><tr><th scope="col">Source</th><th scope="col">Mode</th><th scope="col">Started</th><th scope="col">Result</th><th scope="col">Discovered</th><th scope="col">Changes</th></tr></thead><tbody>
+      {% for run in runs %}<tr>
+        <td><strong>{{ run.source_id }}</strong></td>
+        <td>{{ run.run_type|replace('_', ' ')|title }}</td>
+        <td><time>{{ run.started_at.strftime('%d %b %Y, %H:%M UTC') }}</time></td>
+        <td><span class="admin-state-pill {% if run.status == 'failure' %}admin-state-inactive{% endif %}">{{ run.status|title }}</span>{% if run.error_code %}<small>{{ run.error_code }}</small>{% endif %}</td>
+        <td>{{ run.discovered_count }}</td>
+        <td>{{ run.proposal_count }} proposals · {{ run.unchanged_count }} unchanged · {{ run.invalid_count }} invalid</td>
+      </tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}<div class="empty-state compact-empty"><h3>No source runs recorded</h3><p>Run the explicit CLI command to check an official source.</p></div>{% endif %}
+  </section>
+</div>
+{% endblock %}

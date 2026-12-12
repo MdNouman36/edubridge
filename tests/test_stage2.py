@@ -1,6 +1,7 @@
 import re
 import unittest
 from datetime import date
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 from app import create_app, oauth
@@ -135,7 +136,8 @@ class EduBridgeStageTwoTests(unittest.TestCase):
         self.assertIn(b"No scholarships match", income_filter.data)
 
         filters = urlencode({"education_level": "Diploma", "scholarship_type": "Merit-based · Technical education", "deadline_window": "30"})
-        diploma_filter = self.client.get(f"/workspace/explorer?{filters}")
+        with patch("routes.workspace.application_today", return_value=date(2026, 11, 28)):
+            diploma_filter = self.client.get(f"/workspace/explorer?{filters}")
         self.assertEqual(diploma_filter.status_code, 200)
         self.assertIn(b"Technical Diploma", diploma_filter.data)
         self.assertNotIn(b"Technical Degree", diploma_filter.data)
@@ -150,19 +152,90 @@ class EduBridgeStageTwoTests(unittest.TestCase):
         self.assertEqual(category_filter.status_code, 200)
         self.assertIn("PM-YASASVI".encode(), category_filter.data)
 
-        deadline_filter = self.client.get("/workspace/explorer?deadline_window=30")
+        with patch("routes.workspace.application_today", return_value=date(2026, 11, 28)):
+            deadline_filter = self.client.get("/workspace/explorer?deadline_window=30")
         self.assertEqual(deadline_filter.status_code, 200)
         self.assertIn("30 Nov 2026".encode(), deadline_filter.data)
         self.assertNotIn("Karnataka SSP".encode(), deadline_filter.data)
+
+    def test_explorer_reset_returns_to_clean_url_and_default_filter_values(self):
+        self.save_profile(annual_family_income="200000")
+        filtered_url = "/workspace/explorer?q=Pragati&education_level=Undergraduate&state=Karnataka&category=OBC&scholarship_type=Merit-based%20%C2%B7%20Technical%20education&deadline_window=30&income_fit=1"
+        with patch("routes.workspace.application_today", return_value=date(2026, 11, 28)):
+            filtered = self.client.get(filtered_url)
+        self.assertEqual(filtered.status_code, 200)
+        self.assertIn(b'value="Pragati"', filtered.data)
+        self.assertIn(b'name="income_fit" value="1" checked', filtered.data)
+
+        reset_match = re.search(rb'<a class="filter-reset" href="([^"]+)"', filtered.data)
+        self.assertIsNotNone(reset_match)
+        reset_href = reset_match.group(1).decode()
+        self.assertEqual(reset_href, "/workspace/explorer")
+
+        with patch("routes.workspace.application_today", return_value=date(2026, 11, 28)):
+            reset_page = self.client.get(reset_href)
+        self.assertEqual(reset_page.status_code, 200)
+        self.assertEqual(reset_page.request.query_string, b"")
+        self.assertIn(b'value="" placeholder="Name, provider, or course"', reset_page.data)
+        income_input = re.search(rb'<input type="checkbox" name="income_fit" value="1"([^>]*)>', reset_page.data)
+        self.assertIsNotNone(income_input)
+        self.assertNotIn(b"checked", income_input.group(1))
+        self.assertIn(b"PM-YASASVI", reset_page.data)
+        self.assertIn(b"Karnataka SSP", reset_page.data)
+
+    def test_explorer_uses_ranked_match_data_without_changing_filters_or_save_actions(self):
+        self.save_profile()
+        query = urlencode({"scholarship_type": "Merit-based · Technical education"})
+        response = self.client.get(f"/workspace/explorer?{query}")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Best profile match", response.data)
+        self.assertIn(b"PROFILE MATCH SCORE", response.data)
+        self.assertIn(b"Additional information required", response.data)
+        self.assertIn(b"Save", response.data)
+        self.assertNotIn(b"Karnataka SSP", response.data)
+
+    def test_match_explanation_renders_on_scholarship_detail_and_saved_pages(self):
+        self.save_profile()
+        scholarship = Scholarship.query.filter_by(
+            name="AICTE Pragati Scholarship for Girl Students — Technical Degree"
+        ).one()
+        token = self.csrf_token("/workspace/explorer")
+        saved = self.client.post(
+            f"/workspace/saved/{scholarship.id}/save",
+            data={"csrf_token": token},
+        )
+        self.assertEqual(saved.status_code, 302)
+
+        detail = self.client.get(f"/workspace/scholarships/{scholarship.id}")
+        self.assertEqual(detail.status_code, 200)
+        self.assertIn(b"Transparent profile match", detail.data)
+        self.assertIn(b"No score can be calculated", detail.data)
+        self.assertIn(b"Additional information required", detail.data)
+
+        saved_page = self.client.get("/workspace/saved")
+        self.assertEqual(saved_page.status_code, 200)
+        self.assertIn(b"Additional information required", saved_page.data)
+        self.assertIn(b"profile or catalog needs more information", saved_page.data)
 
     def test_eligibility_engine_explains_matches_missing_details_and_conflicts(self):
         self.save_profile(annual_family_income="500000", category="General", disability_status="Not applicable")
         profile = StudentProfile.query.filter_by(user_id=self.user_id).one()
         outcomes = {item.scholarship.name: item for item in evaluate_all(profile, Scholarship.query.all())}
-        self.assertEqual(outcomes["AICTE Pragati Scholarship for Girl Students — Technical Degree"].status, "potential")
-        self.assertEqual(outcomes["AICTE Saksham Scholarship — Specially-Abled Technical Degree Students"].status, "ineligible")
-        self.assertEqual(outcomes["PM-YASASVI Top Class Education in College — OBC, EBC and DNT Students"].status, "ineligible")
-        self.assertEqual(outcomes["Karnataka SSP — Departmental Scholarship Directory"].status, "potential")
+        for outcome in outcomes.values():
+            criteria = outcome.scholarship.eligibility_criteria or {}
+            if criteria.get("verification_note") or not outcome.scholarship.information_verified:
+                self.assertEqual(outcome.status, "insufficient_information")
+                self.assertIsNone(outcome.score_percent)
+        self.assertEqual(outcomes["AICTE Pragati Scholarship for Girl Students — Technical Degree"].status, "insufficient_information")
+        self.assertEqual(outcomes["AICTE Saksham Scholarship — Specially-Abled Technical Degree Students"].status, "insufficient_information")
+        self.assertEqual(outcomes["PM-YASASVI Top Class Education in College — OBC, EBC and DNT Students"].status, "insufficient_information")
+        for name in (
+            "AICTE Saksham Scholarship — Specially-Abled Technical Degree Students",
+            "PM-YASASVI Top Class Education in College — OBC, EBC and DNT Students",
+        ):
+            self.assertIsNone(outcomes[name].score_percent)
+            self.assertEqual(outcomes[name].scored_criteria_count, 0)
+        self.assertEqual(outcomes["Karnataka SSP — Departmental Scholarship Directory"].status, "insufficient_information")
         self.assertTrue(any("specific Karnataka SSP scheme" in item for item in outcomes["Karnataka SSP — Departmental Scholarship Directory"].missing))
         self.assertTrue(outcomes["AICTE Pragati Scholarship for Girl Students — Technical Degree"].missing)
         self.assertTrue(outcomes["AICTE Pragati Scholarship for Girl Students — Technical Degree"].advisories)
@@ -170,23 +243,26 @@ class EduBridgeStageTwoTests(unittest.TestCase):
         page = self.client.get("/workspace/eligibility")
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"Potential match", page.data)
-        self.assertIn(b"not an approval", page.data.lower())
+        self.assertIn(b"score never changes the status", page.data.lower())
 
         self.save_profile(annual_family_income="200000", category="OBC", disability_status="40% or more")
         profile = StudentProfile.query.filter_by(user_id=self.user_id).one()
         outcomes = {item.scholarship.name: item.status for item in evaluate_all(profile, Scholarship.query.all())}
-        self.assertEqual(outcomes["PM-YASASVI Top Class Education in College — OBC, EBC and DNT Students"], "potential")
-        self.assertEqual(outcomes["AICTE Saksham Scholarship — Specially-Abled Technical Degree Students"], "potential")
+        self.assertEqual(outcomes["PM-YASASVI Top Class Education in College — OBC, EBC and DNT Students"], "insufficient_information")
+        self.assertEqual(outcomes["AICTE Saksham Scholarship — Specially-Abled Technical Degree Students"], "insufficient_information")
         self.assertEqual(self.client.get("/dashboard").status_code, 200)
 
     def test_incomplete_profile_shows_missing_information(self):
         page = self.client.get("/workspace/eligibility")
         self.assertEqual(page.status_code, 200)
-        self.assertIn(b"Your profile is 8% complete", page.data)
+        self.assertIn(b"Your overall profile is 8% complete", page.data)
         self.assertIn(b"Annual family income", page.data)
         self.assertIn(b"Complete profile", page.data)
         outcomes = evaluate_all(None, Scholarship.query.all())
-        self.assertTrue(all(result.status == "potential" for result in outcomes))
+        self.assertTrue(all(result.status == "insufficient_information" for result in outcomes))
+        dashboard = self.client.get("/dashboard")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertIn(b"MORE INFORMATION", dashboard.data)
 
     def test_google_renewal_preserves_profile_display_name(self):
         self.user.name = "Student Edited Name"

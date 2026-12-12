@@ -12,6 +12,11 @@ technical assistant request timestamps.
 
 Student records are associated with the signed-in EduBridge account.
 Scholarship catalogue records are shared application data, not student data.
+The Admin Portal records minimal administrative audit metadata: administrator
+account ID and verified email, target account numeric ID, action, timestamp,
+outcome, and allowlisted before/after values. It does not store target student
+names, emails, profile contents, tracker notes, application references, or
+assistant messages in those events.
 
 ## 2. AI assistant and consent
 
@@ -37,7 +42,10 @@ Deletion removes the EduBridge user record and its dependent profile,
 saved scholarship, application tracker, assistant conversation and
 assistant request-event records through configured database relationships.
 It does not delete the student's Google account or shared scholarship
-catalogue records.
+catalogue records. Administrative audit events are separate operational
+records and are not deleted with student-owned rows. They retain the acting
+administrator's email, numeric account IDs, and limited action details, not
+the target student's identity fields or profile contents.
 
 Deletion from the live database does not immediately remove copies in
 existing backups. Those copies expire under the backup retention policy.
@@ -51,6 +59,10 @@ existing backups. Those copies expire under the backup retention policy.
 - Assistant request events: records older than one day are cleaned up
   opportunistically when a new assistant request consumes quota.
 - Database backups: rolling maximum retention target of 30 days.
+- Administrative audit metadata: retained in the application database and
+  its backups, including the administrator email snapshot needed to identify
+  the actor. No automated expiry is configured until the college adopts an
+  audit-log retention period.
 - Scholarship catalogue: retained as shared application data and managed
   separately from student account deletion.
 
@@ -73,6 +85,11 @@ Before upgrades, migrations or important data changes:
    backup files.
 5. Record the backup date and verify it using SQLite `PRAGMA quick_check`
    and `PRAGMA foreign_key_check`.
+
+The backup utility records a restricted `backups/backup_manifest.json` only
+after a backup passes both checks. The utility reads the configured SQLite
+path without importing or starting the Flask application, so it does not run
+application migrations or catalog synchronization before copying the database.
 
 Example verification:
 

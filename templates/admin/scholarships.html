@@ -1,0 +1,36 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Manage Scholarships{% endblock %}
+{% block breadcrumb %}Admin / Scholarships{% endblock %}
+{% block content %}
+<div class="workspace-page admin-page">
+  <div class="page-heading-row admin-heading">
+    <div><div class="eyebrow">ADMINISTRATION / CATALOG</div><h1>Scholarship management</h1><p>Review catalog records and control which opportunities appear in student discovery.</p></div>
+    <a class="button button-primary" href="{{ url_for('admin.create_scholarship') }}"><span aria-hidden="true">＋</span> Add scholarship</a>
+  </div>
+
+  <form class="admin-filter-bar" method="get" action="{{ url_for('admin.scholarships') }}" role="search">
+    <label class="admin-search-field"><span>Search catalog</span><input type="search" name="q" value="{{ filters.q }}" maxlength="100" placeholder="Name or provider"></label>
+    <label><span>Availability</span><select name="status"><option value="all" {% if filters.status == 'all' %}selected{% endif %}>All records</option><option value="active" {% if filters.status == 'active' %}selected{% endif %}>Active</option><option value="inactive" {% if filters.status == 'inactive' %}selected{% endif %}>Archived</option></select></label>
+    <label><span>Source status</span><select name="verified"><option value="all" {% if filters.verified == 'all' %}selected{% endif %}>All source states</option><option value="verified" {% if filters.verified == 'verified' %}selected{% endif %}>Marked verified</option><option value="unverified" {% if filters.verified == 'unverified' %}selected{% endif %}>Needs verification</option></select></label>
+    <button class="button button-secondary" type="submit">Filter records</button>
+  </form>
+
+  <section class="surface-card admin-table-card" aria-label="Scholarship catalog records">
+    <div class="admin-table-heading"><div><div class="eyebrow">DATABASE RECORDS</div><h2>{{ scholarships|length }} {{ 'record' if scholarships|length == 1 else 'records' }}</h2></div><a class="text-link" href="{{ url_for('admin.scholarships') }}">Clear filters <span>×</span></a></div>
+    {% if scholarships %}<div class="admin-table-scroll"><table class="admin-table"><thead><tr><th scope="col">Scholarship</th><th scope="col">Deadline</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
+      {% for scholarship in scholarships %}<tr>
+        <td><strong>{{ scholarship.name }}</strong><small>{{ scholarship.provider }}</small></td>
+        <td>{% if scholarship.deadline %}<time datetime="{{ scholarship.deadline.isoformat() }}">{{ scholarship.deadline.strftime('%d %b %Y') }}</time>{% else %}<span class="admin-muted">Not listed</span>{% endif %}</td>
+        <td><span class="admin-source-pill {% if not scholarship.information_verified %}admin-source-unverified{% endif %}">{% if scholarship.information_verified %}Marked verified{% else %}Needs verification{% endif %}</span>{% if scholarship.source_checked_at %}<small>Checked {{ scholarship.source_checked_at.strftime('%d %b %Y') }}</small>{% else %}<small>No source check date</small>{% endif %}</td>
+        <td><span class="admin-state-pill {% if not scholarship.active %}admin-state-inactive{% endif %}">{% if scholarship.active %}Active{% else %}Archived{% endif %}</span></td>
+        <td><div class="admin-actions"><a class="button button-secondary button-small" href="{{ url_for('admin.edit_scholarship', scholarship_id=scholarship.id) }}">Edit</a>
+          <form method="post" action="{{ url_for('admin.set_scholarship_status', scholarship_id=scholarship.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="active" value="{{ 'false' if scholarship.active else 'true' }}"><button class="button button-quiet button-small" type="submit">{{ 'Deactivate' if scholarship.active else 'Activate' }}</button></form>
+          <form method="post" action="{{ url_for('admin.delete_scholarship', scholarship_id=scholarship.id) }}" data-confirm="Remove {{ scholarship.name }} from the active catalog? Student-referenced or source-catalog records will be archived to preserve history."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger button-small" type="submit">{% if scholarship.catalog_source_key %}Archive{% else %}Delete{% endif %}</button></form>
+        </div></td>
+      </tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}<div class="empty-state admin-empty"><span class="empty-illustration">⌕</span><h2>No scholarship records found</h2><p>Try different filters or add a catalog record using an approved official source.</p><a class="button button-primary" href="{{ url_for('admin.create_scholarship') }}">Add scholarship <span>→</span></a></div>{% endif %}
+  </section>
+  <aside class="official-disclaimer admin-disclaimer"><strong>Catalog source controls</strong><p>Scholarship URLs must use an approved official HTTPS portal. Mark a record verified only after checking the current provider notice. Archived records remain available to existing student tracker and saved links.</p></aside>
+</div>
+{% endblock %}

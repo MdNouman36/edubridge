@@ -40,10 +40,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const scholarshipResults = document.querySelector(".explorer-results");
   if (scholarshipSort && scholarshipResults) {
     const cards = Array.from(scholarshipResults.querySelectorAll(".scholarship-card"));
-    cards.forEach((card, index) => { card.dataset.catalogOrder = String(index); });
     scholarshipSort.addEventListener("change", () => {
       const sorters = {
-        recommended: (a, b) => Number(a.dataset.catalogOrder) - Number(b.dataset.catalogOrder),
+        recommended: (a, b) => Number(a.dataset.matchOrder) - Number(b.dataset.matchOrder),
         name: (a, b) => a.dataset.name.localeCompare(b.dataset.name),
         provider: (a, b) => a.dataset.provider.localeCompare(b.dataset.provider),
         deadline: (a, b) => a.dataset.deadline.localeCompare(b.dataset.deadline),
@@ -107,15 +106,19 @@ document.addEventListener("DOMContentLoaded", () => {
         const meta = addText(card, "div", "assistant-source-meta", "");
         addText(meta, "span", "", source.provider);
         if (source.eligibility_status) {
-          const known = ["eligible", "potential", "ineligible"].includes(source.eligibility_status);
+          const known = ["eligible", "potential", "insufficient_information", "ineligible"].includes(source.eligibility_status);
           if (known) {
-            const status = addText(meta, "span", `status-pill status-${source.eligibility_status}`, {
-              eligible: "Likely eligible", potential: "Potential match", ineligible: "Criteria not met",
+            const status = addText(meta, "span", `status-pill status-${source.eligibility_status.replaceAll("_", "-")}`, {
+              eligible: "Likely eligible", potential: "Potential match",
+              insufficient_information: "Additional information required", ineligible: "Criteria not met",
             }[source.eligibility_status]);
             status.setAttribute("aria-label", "Profile comparison status");
           }
         }
         addText(card, "strong", "", source.name);
+        if (typeof source.match_score_percent === "number") {
+          addText(card, "small", "assistant-match-score", `Match score: ${source.match_score_percent}% · ${source.matched_criteria_count} of ${source.scored_criteria_count} scored criteria matched`);
+        }
         if (source.benefit) addText(card, "p", "", source.benefit);
         const actions = addText(card, "div", "assistant-source-actions", "");
         const addLink = (label, value) => {
@@ -140,16 +143,166 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     };
 
+
+    const renderAssistantMarkdown = (container, markdown) => {
+      container.replaceChildren();
+
+      const lines = String(markdown || "").replace(/\r\n?/g, "\n").split("\n");
+      let paragraph = [];
+      let listElement = null;
+      let listType = "";
+      let codeLines = null;
+
+      const closeList = () => {
+        listElement = null;
+        listType = "";
+      };
+
+      const flushParagraph = () => {
+        if (!paragraph.length) return;
+        const p = document.createElement("p");
+        appendInline(p, paragraph.join(" "));
+        container.append(p);
+        paragraph = [];
+      };
+
+      const appendInline = (parent, text) => {
+        const pattern = /(\[([^\]]+)\]\((https:\/\/[^)\s]+)\)|\*\*([^*]+)\*\*|__([^_]+)__|`([^`]+)`|\*([^*]+)\*|_([^_]+)_)/g;
+        let last = 0;
+        let match;
+
+        while ((match = pattern.exec(text)) !== null) {
+          if (match.index > last) {
+            parent.append(document.createTextNode(text.slice(last, match.index)));
+          }
+
+          let element;
+          if (match[2] && match[3]) {
+            try {
+              const url = new URL(match[3]);
+              if (url.protocol === "https:") {
+                element = document.createElement("a");
+                element.href = url.toString();
+                element.target = "_blank";
+                element.rel = "noopener noreferrer";
+                element.textContent = match[2];
+              }
+            } catch (_error) { /* Render invalid links as plain text. */ }
+          } else if (match[4] || match[5]) {
+            element = document.createElement("strong");
+            element.textContent = match[4] || match[5];
+          } else if (match[6]) {
+            element = document.createElement("code");
+            element.textContent = match[6];
+          } else if (match[7] || match[8]) {
+            element = document.createElement("em");
+            element.textContent = match[7] || match[8];
+          }
+
+          parent.append(element || document.createTextNode(match[0]));
+          last = pattern.lastIndex;
+        }
+
+        if (last < text.length) {
+          parent.append(document.createTextNode(text.slice(last)));
+        }
+      };
+
+      for (const line of lines) {
+        if (line.trim().startsWith("```")) {
+          flushParagraph();
+          closeList();
+
+          if (codeLines !== null) {
+            const pre = document.createElement("pre");
+            const code = document.createElement("code");
+            code.textContent = codeLines.join("\n");
+            pre.append(code);
+            container.append(pre);
+            codeLines = null;
+          } else {
+            codeLines = [];
+          }
+          continue;
+        }
+
+        if (codeLines !== null) {
+          codeLines.push(line);
+          continue;
+        }
+
+        const heading = line.match(/^(#{1,4})\s+(.+)$/);
+        const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+        const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+
+        if (heading) {
+          flushParagraph();
+          closeList();
+          const h = document.createElement(`h${Math.min(heading[1].length + 1, 5)}`);
+          appendInline(h, heading[2]);
+          container.append(h);
+        } else if (bullet || numbered) {
+          flushParagraph();
+          const type = bullet ? "ul" : "ol";
+          if (!listElement || listType !== type) {
+            closeList();
+            listElement = document.createElement(type);
+            listType = type;
+            container.append(listElement);
+          }
+          const item = document.createElement("li");
+          appendInline(item, (bullet || numbered)[1]);
+          listElement.append(item);
+        } else if (/^\s*>\s?/.test(line)) {
+          flushParagraph();
+          closeList();
+          const quote = document.createElement("blockquote");
+          appendInline(quote, line.replace(/^\s*>\s?/, ""));
+          container.append(quote);
+        } else if (/^\s*([-*_]\s*){3,}$/.test(line)) {
+          flushParagraph();
+          closeList();
+          container.append(document.createElement("hr"));
+        } else if (!line.trim()) {
+          flushParagraph();
+          closeList();
+        } else {
+          closeList();
+          paragraph.push(line.trim());
+        }
+      }
+
+      flushParagraph();
+      closeList();
+
+      if (codeLines !== null) {
+        const pre = document.createElement("pre");
+        const code = document.createElement("code");
+        code.textContent = codeLines.join("\n");
+        pre.append(code);
+        container.append(pre);
+      }
+    };
+
     const appendMessage = (role, content, sources = []) => {
       document.getElementById("assistant-welcome")?.remove();
       const article = addText(log, "article", `assistant-message assistant-message-${role}`, "");
       addText(article, "div", "assistant-message-avatar", role === "assistant" ? "✦" : (assistantForm.dataset.userInitial || "S"));
       const body = addText(article, "div", "assistant-message-body", "");
       addText(body, "div", "assistant-message-label", role === "assistant" ? "EduBridge assistant" : "You");
-      addText(body, "div", "assistant-message-text", content);
+      const messageText = addText(body, "div", "assistant-message-text", "");
+      if (role === "assistant") {
+        renderAssistantMarkdown(messageText, content);
+      } else {
+        messageText.textContent = content || "";
+      }
       if (role === "assistant") appendSourceCards(body, sources);
       log.scrollTop = log.scrollHeight;
     };
+
+    log.querySelectorAll(".assistant-message-assistant .assistant-message-text").forEach((element) => {
+      renderAssistantMarkdown(element, element.textContent);
+    });
 
     const showError = (message) => {
       errorBox.textContent = message;

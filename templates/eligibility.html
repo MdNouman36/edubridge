@@ -3,21 +3,88 @@
 {% block breadcrumb %}Eligibility checker{% endblock %}
 {% block content %}
 <div class="workspace-page eligibility-page">
-  <section class="page-intro eligibility-intro"><div><div class="eyebrow">YOUR PROFILE, COMPARED</div><h1>Understand your<br><em>scholarship matches.</em></h1><p>See how your saved details compare with the published rules in EduBridge’s catalog.</p></div><div class="eligibility-intro-art"><div class="eligibility-orbit"></div><div class="eligibility-score"><span>CATALOG REVIEW</span><strong>{{ total }}</strong><small>scholarships checked</small><i>✓</i></div></div></section>
-  <div class="eligibility-disclaimer"><span class="notice-symbol">i</span><p><strong>This is an initial profile match, not an approval.</strong> Providers verify documents, current notices, institution status, and final eligibility.</p></div>
-  {% if profile_missing %}<section class="profile-warning-card"><span class="notice-symbol">!</span><div><strong>Your profile is {{ completion }}% complete</strong><p>For clearer results, add: {{ profile_missing|join(', ') }}.</p></div><a href="{{ url_for('workspace.profile') }}">Complete profile <b>→</b></a></section>{% endif %}
-  <section class="eligibility-summary-grid" aria-label="Eligibility summary"><a href="#eligible-results" class="eligibility-summary summary-eligible"><span class="summary-symbol">✓</span><span class="summary-number">{{ groups.eligible|length }}</span><span class="summary-label">Likely eligible</span><small>Matches known catalog rules</small><i class="summary-spark">✦</i></a><a href="#potential-results" class="eligibility-summary summary-potential"><span class="summary-symbol">◌</span><span class="summary-number">{{ groups.potential|length }}</span><span class="summary-label">Potential matches</span><small>Needs details or verification</small><i class="summary-spark">✦</i></a><a href="#ineligible-results" class="eligibility-summary summary-ineligible"><span class="summary-symbol">×</span><span class="summary-number">{{ groups.ineligible|length }}</span><span class="summary-label">Criteria not met</span><small>Known profile mismatch</small><i class="summary-spark">✦</i></a></section>
-  {% if not current_user.profile %}<div class="empty-state first-profile-callout"><span class="empty-illustration">◉</span><div class="eyebrow">START WITH YOUR DETAILS</div><h2>Build your student profile</h2><p>The checker uses your saved details to compare against catalog criteria. Add the information you know, then review your matches here.</p><a class="button button-primary" href="{{ url_for('workspace.profile') }}">Create my profile <span>→</span></a></div>{% endif %}
-  <nav class="eligibility-tabs" aria-label="Eligibility result groups"><a href="#eligible-results"><span class="tab-dot dot-eligible"></span>Likely eligible <b>{{ groups.eligible|length }}</b></a><a href="#potential-results"><span class="tab-dot dot-potential"></span>Potential match <b>{{ groups.potential|length }}</b></a><a href="#ineligible-results"><span class="tab-dot dot-ineligible"></span>Criteria not met <b>{{ groups.ineligible|length }}</b></a></nav>
-  {% for group_key, group_title, group_copy in [('eligible', 'Likely eligible', 'Your profile matches the structured catalog rules. Review the current provider notice before taking the next step.'), ('potential', 'Potential matches', 'A profile detail, current notice, or scheme condition still needs confirmation.'), ('ineligible', 'Criteria not met', 'At least one known profile detail conflicts with a catalogued criterion.') ] %}
-  <section class="result-section result-{{ group_key }}" id="{{ group_key }}-results"><div class="result-section-heading"><div><div class="eyebrow">{% if group_key == 'eligible' %}PROFILE MATCH{% elif group_key == 'potential' %}NEEDS REVIEW{% else %}CATALOG COMPARISON{% endif %}</div><h2>{{ group_title }} <span>{{ groups[group_key]|length }}</span></h2><p>{{ group_copy }}</p></div></div>
-    {% if groups[group_key] %}<div class="result-list">{% for result in groups[group_key] %}<article class="result-card result-card-{{ group_key }}"><div class="result-card-head"><div class="result-provider-mark">{% if 'AICTE' in result.scholarship.provider %}A{% elif 'Karnataka' in result.scholarship.provider %}KA{% else %}GOI{% endif %}</div><div class="result-title"><h3>{{ result.scholarship.name }}</h3><span>{{ result.scholarship.provider }}</span></div><span class="status-pill status-{{ result.status }}">{% if result.status == 'eligible' %}Likely eligible{% elif result.status == 'potential' %}Potential match{% else %}Criteria not met{% endif %}</span></div>
-      <div class="result-benefit"><span>CATALOG BENEFIT</span><strong>{{ result.scholarship.benefits or 'Check current official scheme notice' }}</strong></div>
-      <div class="result-explanation-grid">{% if result.reasons %}<div class="reason-block"><strong><span>✓</span> What we checked</strong><ul>{% for reason in result.reasons %}<li>{{ reason }}</li>{% endfor %}</ul></div>{% endif %}{% if result.missing %}<div class="missing-block"><strong><span>?</span> Still to confirm</strong><ul>{% for item in result.missing %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}{% if result.advisories %}<div class="advisory-block"><strong><span>↗</span> Official checks before applying</strong><ul>{% for item in result.advisories %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}</div>
-      <div class="result-card-foot"><span class="result-deadline"><small>APPLICATION DEADLINE</small><strong>{% if result.scholarship.deadline %}{{ result.scholarship.deadline.strftime('%d %b %Y') }}{% else %}Check official portal{% endif %}</strong></span><div class="result-actions">{% if result.scholarship.eligibility_criteria.get('current_listing_url') and result.scholarship.eligibility_criteria.get('current_listing_url') != result.scholarship.official_url %}<a href="{{ result.scholarship.eligibility_criteria.get('current_listing_url') }}" target="_blank" rel="noopener noreferrer">Current listing ↗</a>{% endif %}{% if result.scholarship.information_url and result.scholarship.information_url != result.scholarship.official_url %}<a href="{{ result.scholarship.information_url }}" target="_blank" rel="noopener noreferrer">Guidelines ↗</a>{% endif %}<a class="button button-primary button-small" href="{{ result.scholarship.official_url }}" target="_blank" rel="noopener noreferrer">Official portal <span>↗</span></a></div></div>
-    </article>{% endfor %}</div>{% else %}<div class="result-empty"><span class="result-empty-mark">{% if group_key == 'eligible' %}✓{% elif group_key == 'potential' %}◌{% else %}×{% endif %}</span><span>{% if group_key == 'eligible' %}No likely matches based on your profile yet.{% elif group_key == 'potential' %}No potential matches in the current catalog.{% else %}No criteria conflicts were found in the current catalog.{% endif %}</span></div>{% endif %}
+  <section class="page-intro eligibility-intro">
+    <div>
+      <div class="eyebrow">YOUR PROFILE, COMPARED</div>
+      <h1>Understand your<br><em>scholarship matches.</em></h1>
+      <p>Compare your saved details with structured criteria in EduBridge’s scholarship catalog.</p>
+    </div>
+    <div class="eligibility-intro-art"><div class="eligibility-orbit"></div><div class="eligibility-score"><span>CATALOG REVIEW</span><strong>{{ total }}</strong><small>scholarships checked</small><i>✓</i></div></div>
+  </section>
+
+  <div class="eligibility-disclaimer"><span class="notice-symbol">i</span><p><strong>Scores are evidence summaries, not approval.</strong> A score is matched structured criteria divided by criteria that could be scored. Missing or unsupported rules do not count as matches, and the status is determined separately from the score. Official providers decide final eligibility.</p></div>
+  {% if profile_missing %}<section class="profile-warning-card"><span class="notice-symbol">!</span><div><strong>Your overall profile is {{ completion }}% complete</strong><p>Missing general profile details: {{ profile_missing|join(', ') }}. Each scholarship card lists only information needed for its catalogued rules.</p></div><a href="{{ url_for('workspace.profile') }}">Complete profile <b>→</b></a></section>{% endif %}
+
+  <section class="eligibility-summary-grid" aria-label="Eligibility summary">
+    <a href="#eligible-results" class="eligibility-summary summary-eligible"><span class="summary-symbol">✓</span><span class="summary-number">{{ groups.eligible|length }}</span><span class="summary-label">Likely eligible</span><small>All supported profile rules matched</small><i class="summary-spark">✦</i></a>
+    <a href="#potential-results" class="eligibility-summary summary-potential"><span class="summary-symbol">◌</span><span class="summary-number">{{ groups.potential|length }}</span><span class="summary-label">Potential matches</span><small>Manual provider checks remain</small><i class="summary-spark">✦</i></a>
+    <a href="#insufficient_information-results" class="eligibility-summary summary-insufficient"><span class="summary-symbol">?</span><span class="summary-number">{{ groups.insufficient_information|length }}</span><span class="summary-label">More information needed</span><small>Profile or catalog details are unresolved</small><i class="summary-spark">✦</i></a>
+    <a href="#ineligible-results" class="eligibility-summary summary-ineligible"><span class="summary-symbol">×</span><span class="summary-number">{{ groups.ineligible|length }}</span><span class="summary-label">Criteria not met</span><small>At least one known mismatch</small><i class="summary-spark">✦</i></a>
+  </section>
+
+  {% if not current_user.profile %}<div class="empty-state first-profile-callout"><span class="empty-illustration">◉</span><div class="eyebrow">START WITH YOUR DETAILS</div><h2>Build your student profile</h2><p>The checker compares saved details with catalog criteria. Add what you know; missing requirements will remain unresolved until you provide the information.</p><a class="button button-primary" href="{{ url_for('workspace.profile') }}">Create my profile <span>→</span></a></div>{% endif %}
+
+  <nav class="eligibility-tabs" aria-label="Eligibility result groups">
+    <a href="#eligible-results"><span class="tab-dot dot-eligible"></span>Likely eligible <b>{{ groups.eligible|length }}</b></a>
+    <a href="#potential-results"><span class="tab-dot dot-potential"></span>Potential match <b>{{ groups.potential|length }}</b></a>
+    <a href="#insufficient_information-results"><span class="tab-dot dot-insufficient"></span>More information needed <b>{{ groups.insufficient_information|length }}</b></a>
+    <a href="#ineligible-results"><span class="tab-dot dot-ineligible"></span>Criteria not met <b>{{ groups.ineligible|length }}</b></a>
+  </nav>
+
+  {% set group_details = [
+    ('eligible', 'Likely eligible', 'All supported, current catalog criteria were compared with your profile. The provider still makes the final decision.'),
+    ('potential', 'Potential matches', 'Your profile matches the scoreable rules, but one or more provider, institution, document, or other manual checks remain.'),
+    ('insufficient_information', 'Additional information required', 'A profile field, supported catalog rule, or current scheme detail is missing or could not be compared. This is not evidence that you qualify or fail.'),
+    ('ineligible', 'Criteria not met', 'At least one known profile detail conflicts with a catalogued rule. Review the exact rule and confirm it in the official notice.')
+  ] %}
+  {% for group_key, group_title, group_copy in group_details %}
+  <section class="result-section result-{{ group_key }}" id="{{ group_key }}-results">
+    <div class="result-section-heading"><div><div class="eyebrow">{% if group_key == 'eligible' %}PROFILE MATCH{% elif group_key == 'potential' %}PROVIDER REVIEW{% elif group_key == 'insufficient_information' %}INFORMATION GAP{% else %}CATALOG COMPARISON{% endif %}</div><h2>{{ group_title }} <span>{{ groups[group_key]|length }}</span></h2><p>{{ group_copy }}</p></div></div>
+    {% if groups[group_key] %}
+    <div class="result-list">
+      {% for result in groups[group_key] %}
+      <article class="result-card result-card-{{ group_key|replace('_', '-') }}">
+        <div class="result-card-head">
+          <div class="result-provider-mark">{% if 'AICTE' in result.scholarship.provider %}A{% elif 'Karnataka' in result.scholarship.provider %}KA{% else %}GOI{% endif %}</div>
+          <div class="result-title"><h3>{{ result.scholarship.name }}</h3><span>{{ result.scholarship.provider }}</span></div>
+          <span class="status-pill status-{{ result.status|replace('_', '-') }}">{{ result.status_label }}</span>
+        </div>
+
+        <div class="result-benefit"><span>CATALOG BENEFIT</span><strong>{{ result.scholarship.benefits or 'Check current official scheme notice' }}</strong></div>
+
+        <section class="match-score-breakdown" aria-label="Transparent match score">
+          {% if result.score_percent is not none %}
+          <div class="match-score-heading"><div><span>STRUCTURED-RULE MATCH SCORE</span><strong>{{ result.score_percent }}%</strong></div><p>Matched <b>{{ result.matched_criteria_count }}</b> of <b>{{ result.scored_criteria_count }}</b> scored criteria.</p></div>
+          {% else %}
+          <div class="match-score-heading"><div><span>STRUCTURED-RULE MATCH SCORE</span><strong>Not scored</strong></div><p>No profile criteria could be scored from the available supported rules.</p></div>
+          {% endif %}
+          {% if result.matched_criteria %}<p class="matched-criteria-label"><strong>Matched criteria:</strong> {{ result.matched_criteria|join(', ') }}.</p>{% endif %}
+          {% if result.unscored_criteria_count %}<p class="unscored-criteria-note">{{ result.unscored_criteria_count }} of {{ result.total_criteria_count }} listed profile criteria could not be scored. Review the missing-information and provider-check notes below.</p>{% endif %}
+          <ul class="criterion-evidence-list">{% for check in result.criterion_checks %}<li class="criterion-evidence criterion-{{ check.outcome|replace('_', '-') }}"><strong>{{ check.label }} · {{ check.outcome|replace('_', ' ')|title }}</strong><span>{{ check.explanation }}</span></li>{% endfor %}</ul>
+        </section>
+
+        <div class="result-explanation-grid">
+          {% if result.reasons %}<div class="reason-block"><strong><span>✓</span> Comparison evidence</strong><ul>{% for reason in result.reasons %}<li>{{ reason }}</li>{% endfor %}</ul></div>{% endif %}
+          {% if result.missing %}<div class="missing-block"><strong><span>?</span> Information still needed</strong><ul>{% for item in result.missing %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+          {% if result.advisories %}<div class="advisory-block"><strong><span>↗</span> Provider checks</strong><ul>{% for item in result.advisories %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+        </div>
+
+        <div class="result-card-foot">
+          <span class="result-deadline"><small>CATALOG DEADLINE</small><strong>{% if result.scholarship.deadline %}{% set days_left = (result.scholarship.deadline - today).days %}{{ result.scholarship.deadline.strftime('%d %b %Y') }}{% if days_left < 0 %}<small class="deadline-state">Catalog date passed · confirm current notice</small>{% elif days_left == 0 %}<small class="deadline-state">Catalog date is today · confirm portal status</small>{% elif days_left <= 30 %}<small class="deadline-state">Due in {{ days_left }} day{{ '' if days_left == 1 else 's' }}</small>{% endif %}{% else %}Check current official notice{% endif %}</strong></span>
+          <div class="result-actions">
+            {% if result.scholarship.eligibility_criteria.get('current_listing_url') and result.scholarship.eligibility_criteria.get('current_listing_url') != result.scholarship.official_url %}<a href="{{ result.scholarship.eligibility_criteria.get('current_listing_url') }}" target="_blank" rel="noopener noreferrer">Current listing ↗</a>{% endif %}
+            {% if result.scholarship.information_url and result.scholarship.information_url != result.scholarship.official_url %}<a href="{{ result.scholarship.information_url }}" target="_blank" rel="noopener noreferrer">Guidelines ↗</a>{% endif %}
+            <a class="button button-primary button-small" href="{{ result.scholarship.official_url }}" target="_blank" rel="noopener noreferrer">Official portal <span>↗</span></a>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="result-empty"><span class="result-empty-mark">{% if group_key == 'eligible' %}✓{% elif group_key == 'ineligible' %}×{% elif group_key == 'potential' %}◌{% else %}?{% endif %}</span><span>No scholarships currently appear in this group.</span></div>
+    {% endif %}
   </section>
   {% endfor %}
-  <div class="official-disclaimer"><strong>How to use these results</strong><p>EduBridge compares profile fields with catalogued rules. It cannot verify certificates, marksheets, institution approval, seat availability, or a provider’s latest decision. Confirm each condition and deadline on the official portal.</p></div>
+  <div class="official-disclaimer"><strong>How the score works</strong><p>Each supported structured catalog criterion is counted once. The score is the percentage of criteria with a direct profile comparison that matched; criteria with missing data or manual verification are shown separately and do not earn points. A score never changes the status. EduBridge cannot verify certificates, institution approval, seat availability, or provider decisions. Confirm current requirements and deadlines on the official portal.</p></div>
 </div>
 {% endblock %}

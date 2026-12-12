@@ -1,0 +1,51 @@
+/* Phase 1 Mazer dashboard adapter: keep Mazer components on EduBridge theme tokens. */
+.student-dashboard-pilot .dashboard-page .card {
+  --bs-card-bg: var(--theme-surface);
+  --bs-card-color: var(--theme-ink);
+  --bs-card-border-color: var(--theme-border);
+  --bs-card-border-radius: var(--theme-radius-card);
+}
+
+.student-dashboard-pilot .dashboard-page .metric-card.card,
+.student-dashboard-pilot .dashboard-page .surface-card.card {
+  border-color: var(--theme-border);
+  box-shadow: var(--theme-shadow-sm);
+}
+
+.student-dashboard-pilot .dashboard-page .metric-card.card:hover,
+.student-dashboard-pilot .dashboard-page .surface-card.card:hover {
+  border-color: var(--theme-border-strong);
+  box-shadow: var(--theme-shadow-md);
+}
+
+.student-dashboard-pilot .dashboard-page a.btn.btn-primary {
+  --bs-btn-color: var(--theme-primary-contrast);
+  --bs-btn-bg: var(--theme-primary);
+  --bs-btn-border-color: var(--theme-primary);
+  --bs-btn-hover-color: var(--theme-primary-contrast);
+  --bs-btn-hover-bg: var(--theme-primary-hover);
+  --bs-btn-hover-border-color: var(--theme-primary-hover);
+  --bs-btn-focus-shadow-rgb: 89, 72, 199;
+}
+
+.student-dashboard-pilot .dashboard-page a.btn.btn-outline-primary {
+  --bs-btn-color: var(--theme-primary);
+  --bs-btn-border-color: var(--theme-primary);
+  --bs-btn-hover-color: var(--theme-primary-contrast);
+  --bs-btn-hover-bg: var(--theme-primary);
+  --bs-btn-hover-border-color: var(--theme-primary);
+}
+
+.student-dashboard-pilot .dashboard-page a.btn {
+  border-radius: var(--theme-radius-control);
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.student-dashboard-pilot .dashboard-page a.btn:focus-visible {
+  outline: 3px solid var(--theme-focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-dashboard-pilot .dashboard-page a.btn { transition: none; }
+}

@@ -1,0 +1,42 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block breadcrumb %}Admin dashboard{% endblock %}
+{% block content %}
+<div class="dashboard-page admin-page">
+  <section class="welcome-banner admin-welcome">
+    <div class="welcome-copy">
+      <div class="eyebrow eyebrow-on-light">EDUBRIDGE ADMINISTRATION <span class="eyebrow-dot"></span> CATALOG OVERSIGHT</div>
+      <h1>Platform overview.</h1>
+      <p>Review student account totals and keep scholarship records current for the student workspace.</p>
+      <div class="welcome-actions"><a class="button button-primary" href="{{ url_for('admin.scholarships') }}">Manage scholarships <span>→</span></a><a class="button button-quiet" href="{{ url_for('main.dashboard') }}">Student workspace</a></div>
+    </div>
+    <div class="admin-hero-mark" aria-hidden="true"><span>EB</span><i></i></div>
+  </section>
+
+  <div class="section-heading-row"><div><div class="eyebrow">LIVE DATABASE COUNTS</div><h2>Platform at a glance</h2></div><span class="section-meta">Counts are read from EduBridge’s database</span></div>
+  <section class="metric-grid admin-metric-grid" aria-label="Platform statistics">
+    <article class="metric-card metric-violet"><div class="metric-top"><span class="metric-icon">♙</span><span class="metric-label">STUDENT ACCOUNTS</span></div><strong class="metric-value">{{ student_count }}</strong><span class="metric-caption">Registered non-admin accounts</span></article>
+    <article class="metric-card metric-cyan"><div class="metric-top"><span class="metric-icon">⌕</span><span class="metric-label">SCHOLARSHIP RECORDS</span></div><strong class="metric-value">{{ scholarship_count }}</strong><span class="metric-caption">Active and archived catalog items</span></article>
+    <article class="metric-card metric-blue"><div class="metric-top"><span class="metric-icon">✓</span><span class="metric-label">ACTIVE SCHOLARSHIPS</span></div><strong class="metric-value">{{ active_count }}</strong><span class="metric-caption">Visible in student discovery</span></article>
+    <article class="metric-card metric-ink"><div class="metric-top"><span class="metric-icon">◷</span><span class="metric-label">UPCOMING DEADLINES</span></div><strong class="metric-value">{{ upcoming_count }}</strong><span class="metric-caption">Active records with a future deadline</span></article>
+  </section>
+
+  <section class="dashboard-main-grid admin-dashboard-grid">
+    <article class="surface-card admin-panel">
+      <div class="panel-heading"><div><div class="eyebrow">CATALOG DEADLINES</div><h2>Upcoming scholarship dates</h2></div><a class="text-link" href="{{ url_for('admin.scholarships', status='active') }}">Active catalog <span>→</span></a></div>
+      {% if upcoming_deadlines %}<div class="admin-record-list">{% for scholarship in upcoming_deadlines %}<div class="admin-record-row"><span class="admin-record-icon">◷</span><div class="admin-record-copy"><strong>{{ scholarship.name }}</strong><small>{{ scholarship.provider }}</small></div><time datetime="{{ scholarship.deadline.isoformat() }}">{{ scholarship.deadline.strftime('%d %b %Y') }}</time></div>{% endfor %}</div>
+      {% else %}<div class="empty-state compact-empty"><span class="empty-illustration">◷</span><h3>No upcoming catalog dates</h3><p>Active scholarships with a recorded future deadline will appear here.</p></div>{% endif %}
+    </article>
+      <article class="surface-card admin-panel">
+      <div class="panel-heading"><div><div class="eyebrow">CATALOG HISTORY</div><h2>Recently added scholarships</h2></div><a class="round-link" href="{{ url_for('admin.scholarships') }}" aria-label="View scholarship catalog">↗</a></div>
+      {% if recent_additions %}<div class="admin-record-list">{% for scholarship in recent_additions %}<div class="admin-record-row"><span class="admin-record-icon admin-record-icon-soft">✦</span><div class="admin-record-copy"><strong>{{ scholarship.name }}</strong><small>{% if scholarship.active %}Active{% else %}Archived{% endif %} · {{ scholarship.provider }}</small></div><time datetime="{{ scholarship.created_at.isoformat() }}">{{ scholarship.created_at.strftime('%d %b %Y') }}</time></div>{% endfor %}</div>
+      {% else %}<div class="empty-state compact-empty"><h3>No scholarship records yet</h3><a class="button button-primary button-small" href="{{ url_for('admin.create_scholarship') }}">Add a scholarship</a></div>{% endif %}
+      <p class="admin-privacy-note">This panel uses scholarship creation timestamps. Student activity is not tracked in EduBridge.</p>
+    </article>
+  </section>
+  <section class="surface-card admin-panel">
+    <div class="panel-heading"><div><div class="eyebrow">ADMINISTRATIVE AUDIT</div><h2>Recent admin activity</h2></div><a class="text-link" href="{{ url_for('admin.activity') }}">View activity log <span>→</span></a></div>
+    {% if recent_activity %}<div class="admin-record-list">{% for event in recent_activity %}<div class="admin-record-row"><span class="admin-record-icon admin-record-icon-soft">◷</span><div class="admin-record-copy"><strong>{{ event.action }}</strong><small>{{ event.actor_email }} · {{ event.target_type }}{% if event.target_id %} #{{ event.target_id }}{% endif %}</small></div><time datetime="{{ event.created_at.isoformat() }}">{{ event.created_at.strftime('%d %b %Y') }}</time></div>{% endfor %}</div>{% else %}<div class="empty-state compact-empty"><h3>No administrative changes yet</h3><p>Successful scholarship and account access changes will be recorded here.</p></div>{% endif %}
+  </section>
+</div>
+{% endblock %}

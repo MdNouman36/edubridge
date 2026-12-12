@@ -1,5 +1,5 @@
 :focus-visible {
-  outline: 3px solid #26b7c5;
+  outline: 3px solid var(--theme-focus, #26b7c5);
   outline-offset: 3px;
 }
 
@@ -34,10 +34,18 @@
 }
 
 @media (prefers-contrast: more) {
-  :root {
-    --muted: #4f5065;
-    --subtle: #5b5c70;
-    --line: #c4c4d2;
+  html[data-theme]:not([data-theme="dark"]) {
+    --theme-muted: #4f5065;
+    --theme-subtle: #5b5c70;
+    --theme-border: #77778b;
+    --theme-border-strong: #77778b;
+  }
+
+  html[data-theme="dark"] {
+    --theme-muted: #e1e4ef;
+    --theme-subtle: #c8cce0;
+    --theme-border: #73788c;
+    --theme-border-strong: #898da0;
   }
 
   .button-secondary,

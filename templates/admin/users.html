@@ -1,0 +1,20 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Users{% endblock %}
+{% block breadcrumb %}Users{% endblock %}
+{% block content %}
+<section class="ap-page-heading"><div><span class="ap-eyebrow">ACCOUNT OVERSIGHT</span><h1>Users</h1><p>Review account access and limited education profile summaries.</p></div><span class="ap-count-chip">{{ pagination.total }} accounts</span></section>
+<form class="ap-filter" method="get" action="{{ url_for('admin.users') }}" role="search">
+  <label><span>Name or email</span><input type="search" name="q" value="{{ filters.q }}" maxlength="100" placeholder="Search student accounts"></label>
+  <label><span>Account status</span><select name="status"><option value="all" {% if filters.status == 'all' %}selected{% endif %}>All accounts</option><option value="active" {% if filters.status == 'active' %}selected{% endif %}>Active</option><option value="suspended" {% if filters.status == 'suspended' %}selected{% endif %}>Suspended</option></select></label>
+  <button class="button button-primary" type="submit">Apply filters</button>
+</form>
+<section class="ap-panel" aria-labelledby="users-table-heading">
+  <div class="ap-panel-heading"><div><span class="ap-eyebrow">REGISTERED STUDENTS</span><h2 id="users-table-heading">Account directory</h2></div><span class="ap-muted">Administrators are excluded</span></div>
+  {% if users %}<div class="ap-table-wrap"><table class="ap-table"><thead><tr><th scope="col">Student</th><th scope="col">Profile</th><th scope="col">Last sign-in</th><th scope="col">Access</th><th scope="col">Action</th></tr></thead><tbody>
+  {% for user in users %}<tr><td><a class="ap-user-link" href="{{ url_for('admin.user_detail', user_id=user.id) }}"><strong>{{ user.name }}</strong><small>{{ user.email }}</small></a></td><td><span class="ap-percent">{{ completion_by_id[user.id] }}%</span> complete</td><td>{% if user.last_login_at %}<time datetime="{{ user.last_login_at.isoformat() }}">{{ user.last_login_at.strftime('%d %b %Y') }}</time>{% else %}<span class="ap-muted">Not recorded</span>{% endif %}</td><td><span class="ap-status {% if user.is_suspended %}ap-status-danger{% else %}ap-status-good{% endif %}">{{ 'Suspended' if user.is_suspended else 'Active' }}</span></td><td><form method="post" action="{{ url_for('admin.set_user_suspension', user_id=user.id) }}" data-confirm="{{ 'Reactivate' if user.is_suspended else 'Suspend' }} access for this account? This takes effect on its next request."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="suspended" value="{{ 'false' if user.is_suspended else 'true' }}"><button class="button button-small {{ 'button-secondary' if user.is_suspended else 'button-danger' }}" type="submit">{{ 'Reactivate' if user.is_suspended else 'Suspend' }}</button></form></td></tr>{% endfor %}
+  </tbody></table></div>
+  <nav class="ap-pagination" aria-label="User pages"><span>Page {{ pagination.page }} of {{ pagination.pages }}</span><div>{% if pagination.page > 1 %}<a class="button button-secondary button-small" href="{{ url_for('admin.users', q=filters.q, status=filters.status, page=pagination.page - 1) }}">Previous</a>{% endif %}{% if pagination.page < pagination.pages %}<a class="button button-secondary button-small" href="{{ url_for('admin.users', q=filters.q, status=filters.status, page=pagination.page + 1) }}">Next</a>{% endif %}</div></nav>
+  {% else %}<div class="ap-empty"><span aria-hidden="true">♙</span><h2>No accounts found</h2><p>Try a different name, email, or account status filter.</p></div>{% endif %}
+</section>
+<p class="ap-privacy-note">Account views omit income, disability, demographic details, tracker notes, application references, and private assistant conversations.</p>
+{% endblock %}

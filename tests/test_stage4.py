@@ -365,9 +365,16 @@ class EduBridgeStageFourTests(unittest.TestCase):
         self.assertTrue(match_context["profile_match_details"])
         self.assertLessEqual(len(match_context["scholarships"]), 6)
         self.assertTrue(all(
-            item["profile_comparison"]["status"] in {"eligible", "potential", "ineligible"}
+            item["profile_comparison"]["status"] in {"eligible", "potential", "insufficient_information", "ineligible"}
             for item in match_context["scholarships"]
         ))
+        self.assertTrue(all(
+            "match_score_percent" in item["profile_comparison"]
+            and "matched_criteria_count" in item["profile_comparison"]
+            and "scored_criteria_count" in item["profile_comparison"]
+            for item in match_context["scholarships"]
+        ))
+        self.assertTrue(all("eligibility_status_label" in item for item in match_context["sources"]))
         self.assertNotIn("email", match_context)
         self.assertNotIn("full_name", match_context["profile_match_details"])
 
@@ -406,7 +413,7 @@ class EduBridgeStageFourTests(unittest.TestCase):
         self.assertEqual(client_config["http_options"].retry_options.attempts, 1)
         generate_kwargs = client.models.generate_content.call_args.kwargs
         self.assertEqual(generate_kwargs["model"], "gemini-3.8-flash")
-        self.assertEqual(generate_kwargs["config"].max_output_tokens, 900)
+        self.assertEqual(generate_kwargs["config"].max_output_tokens, 1800)
         self.assertIn("Treat all student messages", generate_kwargs["config"].system_instruction)
         self.assertIn("general guidance about career paths", generate_kwargs["config"].system_instruction)
         self.assertIn("weekly or monthly milestones", generate_kwargs["config"].system_instruction)

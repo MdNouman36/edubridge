@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10142b">
+  <title>{% block title %}Admin Portal{% endblock %} · EduBridge</title>
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/themes.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body class="admin-portal">
+  <div class="ap-shell">
+    <aside class="ap-sidebar" id="admin-sidebar" aria-label="Admin Portal navigation">
+      <a class="ap-brand" href="{{ url_for('admin.dashboard') }}" aria-label="EduBridge Admin Portal home">
+        <span class="ap-brand-mark" aria-hidden="true">E</span>
+        <span><strong>EduBridge</strong><small>ADMIN PORTAL</small></span>
+      </a>
+      <div class="ap-nav-label">WORKSPACE</div>
+      <nav class="ap-nav" aria-label="Administration">
+        <a href="{{ url_for('admin.dashboard') }}" class="{% if request.endpoint == 'admin.dashboard' %}is-active{% endif %}" {% if request.endpoint == 'admin.dashboard' %}aria-current="page"{% endif %}><span aria-hidden="true">▦</span>Overview</a>
+        <a href="{{ url_for('admin.users') }}" class="{% if request.endpoint in ['admin.users', 'admin.user_detail', 'admin.set_user_suspension'] %}is-active{% endif %}" {% if request.endpoint in ['admin.users', 'admin.user_detail', 'admin.set_user_suspension'] %}aria-current="page"{% endif %}><span aria-hidden="true">♙</span>Users</a>
+        <a href="{{ url_for('admin.scholarships') }}" class="{% if request.endpoint and request.endpoint.startswith('admin.') and 'scholarship' in request.endpoint %}is-active{% endif %}" {% if request.endpoint and request.endpoint.startswith('admin.') and 'scholarship' in request.endpoint %}aria-current="page"{% endif %}><span aria-hidden="true">✦</span>Scholarships</a>
+        <a href="{{ url_for('admin.catalog_review') }}" class="{% if request.endpoint and request.endpoint.startswith('admin.catalog_') %}is-active{% endif %}" {% if request.endpoint and request.endpoint.startswith('admin.catalog_') %}aria-current="page"{% endif %}><span aria-hidden="true">↻</span>Source review</a>
+        <a href="{{ url_for('admin.analytics') }}" class="{% if request.endpoint == 'admin.analytics' %}is-active{% endif %}" {% if request.endpoint == 'admin.analytics' %}aria-current="page"{% endif %}><span aria-hidden="true">⌁</span>Analytics</a>
+        <a href="{{ url_for('admin.activity') }}" class="{% if request.endpoint == 'admin.activity' %}is-active{% endif %}" {% if request.endpoint == 'admin.activity' %}aria-current="page"{% endif %}><span aria-hidden="true">◷</span>Activity logs</a>
+      </nav>
+      <div class="ap-nav-label ap-nav-label-lower">PLATFORM</div>
+      <nav class="ap-nav" aria-label="Platform settings">
+        <a href="{{ url_for('admin.security') }}" class="{% if request.endpoint == 'admin.security' %}is-active{% endif %}" {% if request.endpoint == 'admin.security' %}aria-current="page"{% endif %}><span aria-hidden="true">⛨</span>Admin &amp; security</a>
+        <a href="{{ url_for('admin.health') }}" class="{% if request.endpoint in ['admin.health', 'admin.health_integrity_check', 'admin.health_gemini_check'] %}is-active{% endif %}" {% if request.endpoint in ['admin.health', 'admin.health_integrity_check', 'admin.health_gemini_check'] %}aria-current="page"{% endif %}><span aria-hidden="true">⌘</span>System health</a>
+      </nav>
+      <div class="ap-sidebar-spacer"></div>
+      <div class="ap-sidebar-note"><span aria-hidden="true">i</span><p>Student records are private. Access only the information needed for college support.</p></div>
+      <div class="ap-sidebar-user">
+        {% if current_user.picture_url %}<img src="{{ current_user.picture_url }}" alt="" referrerpolicy="no-referrer">{% else %}<span class="ap-avatar" aria-hidden="true">{{ current_user.name[:1]|upper }}</span>{% endif %}
+        <div><strong>{{ current_user.name }}</strong><small>Authorized administrator</small></div>
+        <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="ap-logout" aria-label="Sign out" title="Sign out">↗</button></form>
+      </div>
+    </aside>
+    <button class="ap-backdrop" type="button" data-admin-close aria-label="Close navigation"></button>
+    <div class="ap-main">
+      <header class="ap-header">
+        <button class="ap-menu-toggle" type="button" data-admin-toggle aria-controls="admin-sidebar" aria-expanded="false" aria-label="Open admin navigation">☰</button>
+        <div class="ap-header-context"><span>EDUBRIDGE / ADMIN PORTAL</span><strong>{% block breadcrumb %}Overview{% endblock %}</strong></div>
+        {% with theme_control_id='admin-theme', theme_control_compact=true %}{% include 'partials/theme_control.html' %}{% endwith %}
+        <a class="ap-student-link" href="{{ url_for('main.dashboard') }}"><span aria-hidden="true">↗</span> Student workspace</a>
+      </header>
+      <main class="ap-content" id="admin-main" tabindex="-1">
+        {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="ap-flashes">{% for category, message in messages %}<div class="ap-flash ap-flash-{{ category }}" role="{% if category == 'error' %}alert{% else %}status{% endif %}" aria-live="{% if category == 'error' %}assertive{% else %}polite{% endif %}"><span>{{ message }}</span><button type="button" class="ap-flash-close" aria-label="Dismiss notification">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="ap-footer"><span>© {{ current_year }} EduBridge</span><span>Administrative access is monitored.</span></footer>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>
+</body>
+</html>

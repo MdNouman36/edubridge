@@ -1,0 +1,10 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Admin &amp; Security{% endblock %}
+{% block breadcrumb %}Admin &amp; security{% endblock %}
+{% block content %}
+<section class="ap-page-heading"><div><span class="ap-eyebrow">ACCESS CONTROL</span><h1>Admin &amp; security</h1><p>Admin access remains controlled by the server-side environment allowlist.</p></div></section>
+<div class="ap-detail-grid">
+  <section class="ap-panel"><div class="ap-panel-heading"><div><span class="ap-eyebrow">AUTHORIZATION</span><h2>Administrator access</h2></div><span class="ap-status {% if allowlist_configured %}ap-status-good{% else %}ap-status-danger{% endif %}">{{ 'Configured' if allowlist_configured else 'Fail closed' }}</span></div><dl class="ap-definition-grid"><div><dt>Current account authorized</dt><dd>{{ 'Yes' if current_account_is_admin else 'No' }}</dd></div><div><dt>Configured administrator count</dt><dd>{{ allowlist_count }}</dd></div><div><dt>Configuration source</dt><dd>Server-side ADMIN_EMAILS</dd></div><div><dt>Google OAuth</dt><dd>{{ 'Configured' if oauth_configured else 'Not configured' }}</dd></div></dl><p class="ap-privacy-note">Email addresses and secret values are not displayed. Update administrator access through deployment configuration, then restart EduBridge. There is no in-app role editor.</p></section>
+  <section class="ap-panel"><div class="ap-panel-heading"><div><span class="ap-eyebrow">SECURITY MODEL</span><h2>Portal safeguards</h2></div></div><ul class="ap-security-list"><li><span>✓</span> Admin authorization is checked on every protected route.</li><li><span>✓</span> State-changing forms require the signed-in session’s CSRF token.</li><li><span>✓</span> Account suspension applies across student and admin routes on the next request.</li><li><span>✓</span> Successful administrative changes are written with their audit event in one transaction.</li><li><span>✓</span> Student conversations and application notes are not exposed in admin pages.</li></ul></section>
+</div>
+{% endblock %}

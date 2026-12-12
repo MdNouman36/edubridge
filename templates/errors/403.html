@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Access not available{% endblock %}
+{% block breadcrumb %}Access not available{% endblock %}
+{% block content %}
+<section class="error-page" aria-labelledby="forbidden-title">
+  <div class="error-code">403</div>
+  <h1 id="forbidden-title">This area is restricted.</h1>
+  <p>Your account does not have administrator access.</p>
+  <a class="button button-primary" href="{{ url_for('main.dashboard') }}">Return to student dashboard <span>→</span></a>
+</section>
+{% endblock %}

@@ -1,11 +1,149 @@
-{% extends "base.html" %}
-{% block title %}Sign in{% endblock %}
-{% block body_class %}auth-page{% endblock %}
-{% block public_content %}
-<main class="auth-layout" id="main-content" tabindex="-1">
-  <section class="auth-story"><a class="brand brand-light" href="{{ url_for('main.landing') }}"><span class="brand-mark"><span></span><span></span><span></span></span><span class="brand-name">edu<span>bridge</span></span></a><div class="story-content"><div class="story-stars">✳</div><div class="eyebrow eyebrow-light">Your next chapter, supported</div><h1>Find your way<br>to <em>what’s next.</em></h1><p>Bring scholarship discovery and student support into a space that feels a little easier to navigate.</p><div class="story-signoff"><div class="signoff-line"></div><span>A clearer path starts here.</span></div></div><div class="story-bottom"><span>Thoughtful tools for your student journey</span><span>01 — 03</span></div></section>
-  <section class="auth-panel"><div class="auth-card"><a class="back-link" href="{{ url_for('main.landing') }}">← <span>Back to home</span></a><div class="auth-heading"><div class="auth-icon">✦</div><div class="eyebrow">WELCOME TO EDUBRIDGE</div><h2>Sign in to continue</h2><p>Your scholarship journey is waiting for you.</p></div>
-    {% if google_configured %}<a class="google-button" href="{{ url_for('auth.google_login') }}"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" transform="translate(0 5)"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.77 7.18l7.73 6C44.4 38.04 46.98 31.95 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.6.28-3.15.77-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19z" transform="translate(0 0)"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.8l-7.73-6c-2.14 1.45-4.87 2.3-8.17 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Continue with Google</span><span class="google-arrow">→</span></a>{% else %}<a class="google-button google-button-muted" href="{{ url_for('auth.google_login') }}"><span class="google-g">G</span><span>Continue with Google</span><span class="google-arrow">→</span></a><div class="setup-note"><span>i</span><p>Google sign-in needs one-time setup. Add your Google OAuth credentials to <code>.env</code> using the steps in README.md.</p></div>{% endif %}
-    <div class="auth-divider"><span></span><i>SECURE ACCESS</i><span></span></div><div class="auth-points"><div><span>✓</span><p><strong>Private by design</strong><small>Your personal details are visible only to you.</small></p></div><div><span>✓</span><p><strong>Simple sign-in</strong><small>Use your Google account. No password to remember.</small></p></div></div><p class="auth-terms">By continuing, you agree to use EduBridge responsibly. Scholarship eligibility is always confirmed by the official provider.</p><p class="auth-register">New to EduBridge? <span>Your account is created automatically when you sign in.</span></p></div><div class="auth-footer"><span>© {{ current_year }} EduBridge</span><a href="{{ url_for('main.landing') }}">Student support, with a clearer path.</a></div></section>
-</main>
+
+{% extends "auth_base.html" %}
+
+{% block title %}Sign in | EduBridge{% endblock %}
+
+{% block auth_card %}
+
+<div class="auth-heading">
+  <div class="auth-icon" aria-hidden="true">✦</div>
+  <div class="eyebrow">WELCOME TO EDUBRIDGE</div>
+  <h2>Sign in to continue</h2>
+  <p>Your scholarship journey is waiting for you.</p>
+</div>
+
+{% if google_configured %}
+<a class="google-button" href="{{ url_for('auth.google_login', next=next_url) }}">
+  <span class="google-g" aria-hidden="true">G</span>
+  <span>Continue with Google</span>
+  <span class="google-arrow" aria-hidden="true">→</span>
+</a>
+{% else %}
+<a class="google-button google-button-muted" href="{{ url_for('auth.google_login', next=next_url) }}">
+  <span class="google-g" aria-hidden="true">G</span>
+  <span>Continue with Google</span>
+  <span class="google-arrow" aria-hidden="true">→</span>
+</a>
+<div class="setup-note">
+  <span aria-hidden="true">i</span>
+  <p>Google sign-in needs one-time setup. Add your Google OAuth credentials to <code>.env</code> using README.md.</p>
+</div>
+{% endif %}
+
+<div class="auth-divider">
+  <span></span>
+  <i>OR USE YOUR EMAIL</i>
+  <span></span>
+</div>
+
+<form class="auth-form" method="post" action="{{ url_for('auth.password_login') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  {% if next_url %}
+  <input type="hidden" name="next" value="{{ next_url }}">
+  {% endif %}
+
+  <div class="form-field">
+    <label for="login-email">Email address</label>
+    <input
+      id="login-email"
+      type="email"
+      name="email"
+      autocomplete="email"
+      maxlength="320"
+      placeholder="Enter your email address"
+      required
+      autofocus
+    >
+  </div>
+
+  <div class="form-field">
+    <label for="login-password">Password</label>
+    <input
+      id="login-password"
+      type="password"
+      name="password"
+      autocomplete="current-password"
+      placeholder="Enter your password"
+      required
+    >
+  </div>
+
+  <div class="auth-form-meta">
+    <a href="{{ url_for('auth.forgot_password') }}">Forgot password?</a>
+  </div>
+
+  <p class="auth-terms">If you created your account with Google, use Continue with Google. Verified accounts can use Forgot password to create or reset an email password.</p>
+
+  <button class="button button-primary auth-submit" type="submit">
+    Sign in
+  </button>
+</form>
+
+<div style="
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid #ded7ff;
+  border-radius: 14px;
+  background: #f7f5ff;
+  text-align: center;
+">
+  <div style="font-size: 15px; font-weight: 700; color: #292342;">
+    New to EduBridge?
+  </div>
+
+  <p style="font-size: 13px; color: #716b83; margin: 7px 0 14px;">
+    Create your student account to start discovering scholarships.
+  </p>
+
+  <a
+    href="{{ url_for('auth.register') }}"
+    style="
+      display: block;
+      padding: 13px 18px;
+      border-radius: 9px;
+      background: #6950d8;
+      color: white;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+    "
+  >
+    Create a new account →
+  </a>
+</div>
+
+<div class="auth-divider auth-divider-small">
+  <span></span>
+  <i>SECURE ACCESS</i>
+  <span></span>
+</div>
+
+<div class="auth-points">
+  <div>
+    <span>✓</span>
+    <p>
+      <strong>Private by design</strong>
+      <small>Your personal details are visible only to you.</small>
+    </p>
+  </div>
+
+  <div>
+    <span>✓</span>
+    <p>
+      <strong>Scholarship guidance</strong>
+      <small>Official providers make final eligibility decisions.</small>
+    </p>
+  </div>
+</div>
+
+<p class="auth-terms">
+  By signing in, you agree to use EduBridge responsibly.
+</p>
+
+<p class="auth-register auth-resend">
+  Need to verify your email?
+  <a href="{{ url_for('auth.resend_verification_page') }}">Resend verification</a>
+</p>
+
 {% endblock %}

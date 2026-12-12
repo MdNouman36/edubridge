@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block body_class %}auth-page{% endblock %}
+{% block public_content %}
+<main class="auth-layout" id="main-content" tabindex="-1">
+  <section class="auth-story" aria-label="EduBridge introduction">
+    <a class="brand brand-light" href="{{ url_for('main.landing') }}" aria-label="EduBridge home">
+      <span class="brand-mark"><span></span><span></span><span></span></span>
+      <span class="brand-name">edu<span>bridge</span></span>
+    </a>
+    <div class="story-content">
+      <div class="story-stars" aria-hidden="true">✳</div>
+      <div class="eyebrow eyebrow-light">Your next chapter, supported</div>
+      <h1>Find your way<br>to <em>what’s next.</em></h1>
+      <p>Bring scholarship discovery and student support into a space that feels a little easier to navigate.</p>
+      <div class="story-signoff"><div class="signoff-line"></div><span>A clearer path starts here.</span></div>
+    </div>
+    <div class="story-bottom"><span>Thoughtful tools for your student journey</span><span>01 — 03</span></div>
+  </section>
+  <section class="auth-panel">
+    <div class="auth-card">
+      <a class="back-link" href="{{ url_for('main.landing') }}">← <span>Back to home</span></a>
+      {% block auth_card %}{% endblock %}
+    </div>
+    <div class="auth-footer"><span>© {{ current_year }} EduBridge</span><a href="{{ url_for('main.landing') }}">Student support, with a clearer path.</a>{% with theme_control_id='auth-theme', theme_control_compact=true %}{% include 'partials/theme_control.html' %}{% endwith %}</div>
+  </section>
+</main>
+<script defer src="{{ url_for('static', filename='js/auth.js') }}"></script>
+{% endblock %}

@@ -82,6 +82,16 @@ def _scholarship_packet(scholarship, result):
             "reasons": result.reasons,
             "missing": result.missing,
             "advisories": result.advisories,
+            "match_score_percent": result.score_percent,
+            "matched_criteria": result.matched_criteria,
+            "matched_criteria_count": result.matched_criteria_count,
+            "scored_criteria_count": result.scored_criteria_count,
+            "total_criteria_count": result.total_criteria_count,
+            "unscored_criteria_count": result.unscored_criteria_count,
+            "criterion_checks": [
+                {"label": check.label, "outcome": check.outcome, "explanation": check.explanation}
+                for check in result.criterion_checks
+            ],
         } if result else None,
         "information_verified": bool(scholarship.information_verified),
         "source_checked_at": scholarship.source_checked_at.isoformat() if scholarship.source_checked_at else None,
@@ -103,6 +113,11 @@ def _trusted_sources(scholarships, results_by_id):
             "source_checked_at": scholarship.source_checked_at.isoformat() if scholarship.source_checked_at else None,
             "guideline_version": (scholarship.eligibility_criteria or {}).get("guideline_version"),
             "eligibility_status": results_by_id[scholarship.id].status if scholarship.id in results_by_id else None,
+            "eligibility_status_label": results_by_id[scholarship.id].status_label if scholarship.id in results_by_id else None,
+            "match_score_percent": results_by_id[scholarship.id].score_percent if scholarship.id in results_by_id else None,
+            "matched_criteria_count": results_by_id[scholarship.id].matched_criteria_count if scholarship.id in results_by_id else 0,
+            "scored_criteria_count": results_by_id[scholarship.id].scored_criteria_count if scholarship.id in results_by_id else 0,
+            "unscored_criteria_count": results_by_id[scholarship.id].unscored_criteria_count if scholarship.id in results_by_id else 0,
         }
         for scholarship in scholarships
     ]
@@ -125,11 +140,7 @@ def build_assistant_context(user, message, history):
     if named:
         selected = named[:4]
     elif topic["match"]:
-        ordered = sorted(
-            all_results,
-            key=lambda result: ({"eligible": 0, "potential": 1, "ineligible": 2}[result.status], result.scholarship.name),
-        )
-        preferred = [item for item in ordered if item.status != "ineligible"] or ordered
+        preferred = [item for item in all_results if item.status != "ineligible"] or all_results
         selected = [item.scholarship for item in preferred[:6]]
     else:
         domain_terms = ("scholarship", "scheme", "grant", "financial aid", "student aid", "education support")
@@ -148,11 +159,8 @@ def build_assistant_context(user, message, history):
             selected_ids = list(dict.fromkeys([*saved_ids, *tracked_ids]))
             selected = [item for item in scholarships if item.id in selected_ids][:4]
             if not selected:
-                ordered = sorted(
-                    all_results,
-                    key=lambda result: ({"eligible": 0, "potential": 1, "ineligible": 2}[result.status], result.scholarship.name),
-                )
-                selected = [item.scholarship for item in ordered[:3]]
+                preferred = [item for item in all_results if item.status != "ineligible"] or all_results
+                selected = [item.scholarship for item in preferred[:3]]
 
     selected_ids = {item.id for item in selected}
     context = {

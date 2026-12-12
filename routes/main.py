@@ -24,10 +24,15 @@ def dashboard():
     student_profile = g.current_user.profile
     scholarships = Scholarship.query.filter_by(active=True).order_by(Scholarship.name).all()
     eligibility_results = evaluate_all(student_profile, scholarships)
-    eligible_results = [result for result in eligibility_results if result.status == "eligible"]
-    potential_results = [result for result in eligibility_results if result.status == "potential"]
+    eligible_count = sum(result.status == "eligible" for result in eligibility_results)
+    potential_count = sum(result.status == "potential" for result in eligibility_results)
+    insufficient_count = sum(result.status == "insufficient_information" for result in eligibility_results)
+    ineligible_count = sum(result.status == "ineligible" for result in eligibility_results)
     completion, missing_profile_fields = profile_completion(student_profile, g.current_user.name)
-    recommendations = (eligible_results + potential_results)[:3]
+    recommendations = [
+        result for result in eligibility_results
+        if result.status != "ineligible"
+    ][:3]
     saved_rows = SavedScholarship.query.filter_by(user_id=g.current_user.id).order_by(
         SavedScholarship.created_at.desc()
     ).all()
@@ -38,8 +43,10 @@ def dashboard():
     return render_template(
         "dashboard.html",
         scholarship_count=len(scholarships),
-        eligible_count=len(eligible_results),
-        potential_count=len(potential_results),
+        eligible_count=eligible_count,
+        potential_count=potential_count,
+        insufficient_count=insufficient_count,
+        ineligible_count=ineligible_count,
         profile_completion=completion,
         missing_profile_fields=missing_profile_fields,
         recommendations=recommendations,

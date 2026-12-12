@@ -10,11 +10,20 @@ PYTHONWARNINGS=ignore python -m unittest discover -s tests -v
 
 The suite uses isolated in-memory SQLite apps for route/service tests. Gemini SDK calls are mocked; tests do not need a live key and do not incur API charges.
 
+Scholarship source connector tests use saved HTML fixtures and mocked HTTP responses; they do not fetch government pages. A separate live-source preview can be run explicitly:
+
+~~~bash
+flask --app app catalog-sync-dry-run --source all
+~~~
+
+That command records run history but does not create source records or proposals. The synchronization command queues parsed candidates for admin review.
+
 ## Additional checks
 
 ```bash
 python -m compileall -q app.py config.py extensions.py models.py routes services tests
 node --check static/js/app.js
+node --check static/js/admin.js
 flask --app app routes
 ```
 
@@ -32,6 +41,8 @@ Verified on 14 November 2026:
 
 ## Test coverage
 
+- Official source fixtures, NSP student deadline versus verification-date parsing, SSP department/ID extraction without invented scheme URLs or deadlines, stable source identity, normalized hash change detection, repeated-candidate deduplication, invalid candidate rejection, safe HTTP failure logging, review approval/rejection, manual record protection, and audit/catalog transaction rollback.
+
 - Google account renewal and verified email callback behavior.
 - Authentication requirement on protected pages and safe callback errors.
 - Profile create/edit, choice validation, numeric bounds, and CSRF rejection.
@@ -43,6 +54,18 @@ Verified on 14 November 2026:
 - Dashboard totals, recent records, and deadline summaries.
 - Assistant authentication, context isolation, history storage/deletion, CSRF, request limits, privacy boundaries, mocked Gemini SDK request handling, timeout fallback, and safe errors.
 - Security response headers, no-store behavior for authenticated pages, and safe OAuth error logging.
+- Admin email allowlist and fail-closed behavior, admin dashboard metrics/navigation, scholarship create/edit/status/delete safeguards, CSRF and input validation, source-sync override persistence, and additive migration preservation.
+- Separate Admin Portal shell and route denial, user search/pagination and minimized profile details, suspension across existing student/admin sessions and OAuth callback, same-transaction admin audit events, real date-filtered analytics, health checks without credential exposure, and additive suspension migration preservation.
+
+## Admin Dashboard v1 verification
+
+Verified on 27 November 2026:
+
+- Full unittest suite: 44 tests passed. Tests used in-memory SQLite and mocked external Gemini calls.
+- Admin routes: registered and protected; non-admin and unauthenticated access checks passed.
+- Python syntax: 27 Python files parsed successfully without writing bytecode to the project.
+- JavaScript syntax: `node --check static/js/app.js` passed.
+- The existing project SQLite file was not used by the automated tests. The admin migration was tested against a separate in-memory legacy schema and preserved its existing row.
 
 ## Manual smoke test
 

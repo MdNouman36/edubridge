@@ -1,12 +1,12 @@
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
 from flask import current_app
 
 from extensions import db
-from models import Scholarship
+from models import CatalogSyncState, Scholarship
 
 
 CATALOG_PATH = Path(__file__).resolve().parent.parent / "data" / "scholarships.json"
@@ -64,26 +64,76 @@ def _record_values(record):
 
 def sync_catalog():
     """Idempotently load official-source records from JSON into SQLite."""
-    with CATALOG_PATH.open(encoding="utf-8") as source_file:
-        records = json.load(source_file)
-    if not isinstance(records, list):
-        raise ValueError("The scholarship catalog must be a JSON list.")
+    attempted_at = datetime.now(timezone.utc)
+    try:
+        state = db.session.get(CatalogSyncState, 1)
+        if state is None:
+            state = CatalogSyncState(id=1)
+            db.session.add(state)
+        state.last_attempt_at = attempted_at
+        state.last_status = "running"
+        state.error_code = None
+        db.session.commit()
 
-    seen = set()
-    for record in records:
-        values = _record_values(record)
-        key = (values["provider"], values["name"])
-        if key in seen:
-            raise ValueError(f"Duplicate scholarship in catalog: {values['name']}")
-        seen.add(key)
-        scholarship = Scholarship.query.filter_by(provider=key[0], name=key[1]).first()
-        if scholarship is None:
-            scholarship = Scholarship(**values)
-            db.session.add(scholarship)
-        else:
-            for field, value in values.items():
-                setattr(scholarship, field, value)
-    db.session.commit()
+        with CATALOG_PATH.open(encoding="utf-8") as source_file:
+            records = json.load(source_file)
+        if not isinstance(records, list):
+            raise ValueError("The scholarship catalog must be a JSON list.")
+
+        seen = set()
+        for record in records:
+            values = _record_values(record)
+            key = (values["provider"], values["name"])
+            if key in seen:
+                raise ValueError(f"Duplicate scholarship in catalog: {values['name']}")
+            seen.add(key)
+            source_key = json.dumps(key, ensure_ascii=False, separators=(",", ":"))
+            scholarship = Scholarship.query.filter_by(provider=key[0], name=key[1]).first()
+            if scholarship is None:
+                scholarship = Scholarship.query.filter_by(catalog_source_key=source_key).first()
+            if scholarship is None:
+                scholarship = Scholarship(**values, catalog_source_key=source_key)
+                db.session.add(scholarship)
+            elif scholarship.admin_managed:
+                # Admin edits and deactivations are intentional database overrides.
+                # Keep the stable source key so catalog sync cannot recreate a renamed row.
+                if not scholarship.catalog_source_key:
+                    scholarship.catalog_source_key = source_key
+                continue
+            else:
+                for field, value in values.items():
+                    setattr(scholarship, field, value)
+                scholarship.catalog_source_key = source_key
+
+        state = db.session.get(CatalogSyncState, 1)
+        state.last_attempt_at = attempted_at
+        state.last_success_at = datetime.now(timezone.utc)
+        state.last_status = "success"
+        state.record_count = len(records)
+        state.error_code = None
+        db.session.commit()
+    except Exception as error:
+        db.session.rollback()
+        try:
+            state = db.session.get(CatalogSyncState, 1)
+            if state is None:
+                state = CatalogSyncState(id=1)
+                db.session.add(state)
+            state.last_attempt_at = attempted_at
+            state.last_status = "failure"
+            state.error_code = type(error).__name__[:80]
+            db.session.commit()
+        except Exception as status_error:
+            db.session.rollback()
+            current_app.logger.error(
+                "Catalog sync status could not be persisted (exception=%s).",
+                type(status_error).__name__,
+            )
+        current_app.logger.error(
+            "Scholarship catalog synchronization failed (exception=%s).",
+            type(error).__name__,
+        )
+        raise
     current_app.logger.info("Synchronized %s official scholarship records", len(records))
 
 

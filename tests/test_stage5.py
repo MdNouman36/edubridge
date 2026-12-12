@@ -46,18 +46,18 @@ class EduBridgeStageFiveTests(unittest.TestCase):
         self.assertEqual(evaluate_scholarship(self.profile(age=18), self.scholarship(rules)).status, "eligible")
         self.assertEqual(evaluate_scholarship(self.profile(age=25), self.scholarship(rules)).status, "eligible")
         self.assertEqual(evaluate_scholarship(self.profile(age=17), self.scholarship(rules)).status, "ineligible")
-        self.assertEqual(evaluate_scholarship(self.profile(age=None), self.scholarship(rules)).status, "potential")
+        self.assertEqual(evaluate_scholarship(self.profile(age=None), self.scholarship(rules)).status, "insufficient_information")
 
     def test_percentage_and_cgpa_threshold_boundaries(self):
         percentage_rules = {"min_marks_percent": 75}
         self.assertEqual(evaluate_scholarship(self.profile(marks_or_cgpa="75%"), self.scholarship(percentage_rules)).status, "eligible")
         self.assertEqual(evaluate_scholarship(self.profile(marks_or_cgpa="74.99%"), self.scholarship(percentage_rules)).status, "ineligible")
-        self.assertEqual(evaluate_scholarship(self.profile(marks_or_cgpa="8.4 CGPA"), self.scholarship(percentage_rules)).status, "potential")
+        self.assertEqual(evaluate_scholarship(self.profile(marks_or_cgpa="8.4 CGPA"), self.scholarship(percentage_rules)).status, "insufficient_information")
 
         cgpa_rules = {"min_cgpa": 7.5}
         self.assertEqual(evaluate_scholarship(self.profile(marks_or_cgpa="7.5 CGPA"), self.scholarship(cgpa_rules)).status, "eligible")
         self.assertEqual(evaluate_scholarship(self.profile(marks_or_cgpa="7.49 CGPA"), self.scholarship(cgpa_rules)).status, "ineligible")
-        self.assertEqual(evaluate_scholarship(self.profile(marks_or_cgpa="75%"), self.scholarship(cgpa_rules)).status, "potential")
+        self.assertEqual(evaluate_scholarship(self.profile(marks_or_cgpa="75%"), self.scholarship(cgpa_rules)).status, "insufficient_information")
 
     def test_education_category_state_and_gender_mismatches_are_reported(self):
         cases = [
@@ -73,14 +73,14 @@ class EduBridgeStageFiveTests(unittest.TestCase):
                 self.assertTrue(result.reasons)
 
     def test_missing_and_unstructured_criteria_never_become_eligible(self):
-        self.assertEqual(evaluate_scholarship(self.profile(), self.scholarship({})).status, "potential")
+        self.assertEqual(evaluate_scholarship(self.profile(), self.scholarship({})).status, "insufficient_information")
         self.assertEqual(
             evaluate_scholarship(self.profile(), self.scholarship({"summary": "Rules are described in the notice."})).status,
-            "potential",
+            "insufficient_information",
         )
         self.assertEqual(
             evaluate_scholarship(self.profile(), self.scholarship({"max_family_income": 300000}, verified=False)).status,
-            "potential",
+            "insufficient_information",
         )
         unresolved = evaluate_scholarship(
             self.profile(),
@@ -94,7 +94,7 @@ class EduBridgeStageFiveTests(unittest.TestCase):
             self.profile(course="B.Ed Special Education"),
             self.scholarship({"course_keywords": ["B.E."]}),
         )
-        self.assertEqual(result.status, "potential")
+        self.assertEqual(result.status, "insufficient_information")
         self.assertTrue(any("course meets" in item for item in result.missing))
 
     def test_catalog_rejects_missing_sources_and_unapproved_urls(self):

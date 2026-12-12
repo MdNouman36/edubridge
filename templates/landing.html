@@ -5,7 +5,7 @@
 <div class="landing-wrap">
   <header class="public-header container-wide">
     <a class="brand" href="{{ url_for('main.landing') }}"><span class="brand-mark"><span></span><span></span><span></span></span><span class="brand-name">edu<span>bridge</span></span></a>
-    <nav class="public-nav" id="public-nav" aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#why-edubridge">Why EduBridge</a><a href="{{ url_for('auth.login') }}" class="nav-login">Log in</a><a href="{{ url_for('auth.login') }}" class="button button-primary button-small">Get started <span>→</span></a></nav>
+    <nav class="public-nav" id="public-nav" aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#why-edubridge">Why EduBridge</a>{% with theme_control_id='landing-theme', theme_control_compact=true %}{% include 'partials/theme_control.html' %}{% endwith %}<a href="{{ url_for('auth.login') }}" class="nav-login">Log in</a><a href="{{ url_for('auth.login') }}" class="button button-primary button-small">Get started <span>→</span></a></nav>
     <button class="icon-button public-menu-toggle" data-toggle-public-menu aria-label="Open menu" aria-controls="public-nav" aria-expanded="false">☰</button>
   </header>
   <main id="main-content" tabindex="-1">

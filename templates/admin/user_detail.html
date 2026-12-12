@@ -1,0 +1,13 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Student account{% endblock %}
+{% block breadcrumb %}Users / Account {{ user.id }}{% endblock %}
+{% block content %}
+<section class="ap-page-heading"><div><span class="ap-eyebrow">STUDENT ACCOUNT · {{ user.id }}</span><h1>{{ user.name }}</h1><p>{{ user.email }}</p></div><a class="button button-secondary" href="{{ url_for('admin.users') }}">← Back to users</a></section>
+<div class="ap-detail-grid">
+  <section class="ap-panel"><div class="ap-panel-heading"><div><span class="ap-eyebrow">ACCOUNT ACCESS</span><h2>Account status</h2></div><span class="ap-status {% if user.is_suspended %}ap-status-danger{% else %}ap-status-good{% endif %}">{{ 'Suspended' if user.is_suspended else 'Active' }}</span></div>
+    <dl class="ap-definition-grid"><div><dt>Registered</dt><dd><time datetime="{{ user.created_at.isoformat() }}">{{ user.created_at.strftime('%d %b %Y, %H:%M UTC') }}</time></dd></div><div><dt>Last sign-in</dt><dd>{% if user.last_login_at %}<time datetime="{{ user.last_login_at.isoformat() }}">{{ user.last_login_at.strftime('%d %b %Y, %H:%M UTC') }}</time>{% else %}Not recorded{% endif %}</dd></div><div><dt>Profile completion</dt><dd>{{ completion }}%</dd></div><div><dt>Missing profile fields</dt><dd>{{ missing_count }}</dd></div></dl>
+    <form method="post" action="{{ url_for('admin.set_user_suspension', user_id=user.id) }}" data-confirm="{{ 'Reactivate' if user.is_suspended else 'Suspend' }} access for {{ user.name }}? This takes effect on their next request."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="suspended" value="{{ 'false' if user.is_suspended else 'true' }}"><button class="button {{ 'button-secondary' if user.is_suspended else 'button-danger' }}" type="submit">{{ 'Reactivate account' if user.is_suspended else 'Suspend account' }}</button></form>
+  </section>
+  <section class="ap-panel"><div class="ap-panel-heading"><div><span class="ap-eyebrow">LIMITED PROFILE VIEW</span><h2>Education details</h2></div></div><dl class="ap-definition-grid ap-definition-single">{% for label, value in education.items() %}<div><dt>{{ label }}</dt><dd>{{ value or 'Not provided' }}</dd></div>{% endfor %}</dl><p class="ap-privacy-note">Income, disability, demographic fields, application notes, references, and assistant conversations are not shown here.</p></section>
+</div>
+{% endblock %}

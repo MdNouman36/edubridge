@@ -1,12 +1,10 @@
-from datetime import date
-
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from sqlalchemy.exc import IntegrityError
 
 from extensions import db
 from models import SavedScholarship, Scholarship, StudentProfile
 from routes.auth import login_required
-from services.eligibility import evaluate_all, profile_completion
+from services.eligibility import application_today, evaluate_all, profile_completion
 from services.scholarship_service import list_scholarships
 
 workspace_bp = Blueprint("workspace", __name__)
@@ -164,6 +162,7 @@ def profile():
 @workspace_bp.get("/workspace/explorer")
 @login_required
 def explorer():
+    today = application_today()
     filters = {
         "q": request.args.get("q", "").strip()[:100],
         "education_level": request.args.get("education_level", "").strip(),
@@ -201,10 +200,15 @@ def explorer():
         family_income=student_profile.annual_family_income if student_profile else None,
         income_fit=filters["income_fit"],
         deadline_window=filters["deadline_window"],
+        today=today,
     )
+    match_results = evaluate_all(student_profile, scholarships, today=today)
+    scholarships = [result.scholarship for result in match_results]
+    matches_by_id = {result.scholarship.id: result for result in match_results}
     return render_template(
         "scholarships.html",
         scholarships=scholarships,
+        matches_by_id=matches_by_id,
         filters=filters,
         states=STATES,
         education_levels=EDUCATION_LEVELS,
@@ -214,19 +218,21 @@ def explorer():
         saved_scholarship_ids={
             row.scholarship_id for row in SavedScholarship.query.filter_by(user_id=g.current_user.id).all()
         },
-        today=date.today(),
+        today=today,
     )
 
 
 @workspace_bp.get("/workspace/eligibility")
 @login_required
 def eligibility():
+    today = application_today()
     student_profile = g.current_user.profile
     all_scholarships = Scholarship.query.filter_by(active=True).order_by(Scholarship.name).all()
-    results = evaluate_all(student_profile, all_scholarships)
+    results = evaluate_all(student_profile, all_scholarships, today=today)
     groups = {
         "eligible": [result for result in results if result.status == "eligible"],
         "potential": [result for result in results if result.status == "potential"],
+        "insufficient_information": [result for result in results if result.status == "insufficient_information"],
         "ineligible": [result for result in results if result.status == "ineligible"],
     }
     completion, missing = profile_completion(student_profile, g.current_user.name)
@@ -236,6 +242,7 @@ def eligibility():
         total=len(results),
         profile_missing=missing,
         completion=completion,
+        today=today,
     )
 
 

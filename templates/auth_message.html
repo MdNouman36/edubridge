@@ -1,0 +1,6 @@
+{% extends "auth_base.html" %}
+{% block title %}{{ message_title }}{% endblock %}
+{% block auth_card %}
+<div class="auth-heading"><div class="auth-icon" aria-hidden="true">✦</div><div class="eyebrow">EDUBRIDGE ACCOUNT</div><h2>{{ message_title }}</h2><p>{{ message_body }}</p></div>
+<div class="auth-message-actions"><a class="button button-primary" href="{{ url_for('auth.login') }}">Return to sign in</a><a class="button button-secondary" href="{{ url_for('main.landing') }}">Back to home</a></div>
+{% endblock %}

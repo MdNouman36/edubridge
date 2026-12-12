@@ -1,0 +1,213 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Review source proposal{% endblock %}
+{% block breadcrumb %}Source review{% endblock %}
+{% block content %}
+{% set candidate = proposal.proposed_data or {} %}
+{% set window = candidate.get('application_window', {}) %}
+{% set parse_warnings = candidate.get('parse_warnings', []) %}
+<div class="admin-page ap-catalog-review">
+  <div class="page-heading-row admin-heading">
+    <div>
+      <div class="eyebrow">OFFICIAL CATALOG / REVIEW</div>
+      <h1>{{ candidate.get('name', 'Source candidate') }}</h1>
+      <p>Review observed source information and confirm each detail before approving this proposal.</p>
+    </div>
+    <a class="button button-secondary" href="{{ url_for('admin.catalog_review') }}">← Leave pending</a>
+  </div>
+
+  <section class="surface-card admin-detail-card ap-review-overview" aria-labelledby="proposal-overview-title">
+    <div class="admin-table-heading">
+      <div>
+        <div class="eyebrow">PROPOSAL OVERVIEW</div>
+        <h2 id="proposal-overview-title">{{ proposal.proposal_type|title }} proposal</h2>
+      </div>
+      <span class="admin-source-pill admin-source-unverified">{{ proposal.status|title }}</span>
+    </div>
+    <dl class="ap-definition-grid ap-review-summary">
+      <div><dt>Scholarship</dt><dd>{{ candidate.get('name') or 'Name not provided by source' }}</dd></div>
+      <div><dt>Department / provider</dt><dd>{{ candidate.get('provider') or 'Not provided by source' }}</dd></div>
+      <div><dt>Source</dt><dd>{{ source_label }}</dd></div>
+      <div><dt>Source identity</dt><dd class="ap-review-identity">{{ proposal.source_record.external_scheme_id }}</dd></div>
+      <div class="ap-review-identity-note">
+        <dt>Identity method</dt>
+        <dd>
+          {% if proposal.source_record.identity_kind == 'official_data_scheme_id' %}
+            Portal-provided scheme ID
+          {% elif proposal.source_record.identity_kind == 'official_spec_path_and_title' %}
+            Derived from the official specification path and title; the listing has no native scheme ID.
+          {% elif proposal.source_record.identity_kind == 'derived_title' %}
+            Derived from title and provider; the source did not provide a scheme ID.
+          {% else %}
+            {{ proposal.source_record.identity_kind|replace('_', ' ')|title }}
+          {% endif %}
+        </dd>
+      </div>
+      <div><dt>Source last checked</dt><dd><time datetime="{{ proposal.source_record.last_checked_at.isoformat() }}">{{ proposal.source_record.last_checked_at.strftime('%d %b %Y, %H:%M UTC') }}</time></dd></div>
+    </dl>
+    <p class="ap-review-status-note">Source-observed information is unverified until checked against the official notice. Approval keeps this scholarship inactive and unverified.</p>
+  </section>
+
+  <section class="surface-card admin-detail-card" aria-labelledby="source-links-title">
+    <div class="admin-form-section-heading">
+      <div class="eyebrow">SOURCE MATERIAL</div>
+      <h2 id="source-links-title">Official source links</h2>
+      <p>These source links are for reviewing information. They are not automatically used as application links.</p>
+    </div>
+    <div class="ap-source-link-grid">
+      <article class="ap-source-link-card">
+        <span class="ap-source-link-kind">SOURCE LISTING</span>
+        <h3>Official source listing</h3>
+        {% if proposal.source_record.source_url %}
+          <a href="{{ proposal.source_record.source_url }}" target="_blank" rel="noopener noreferrer">Open source listing <span aria-hidden="true">↗</span></a>
+        {% else %}<p>Not provided by source.</p>{% endif %}
+      </article>
+      <article class="ap-source-link-card">
+        <span class="ap-source-link-kind">SCHEME INFORMATION</span>
+        <h3>Scheme specification</h3>
+        {% if proposal.source_record.specification_url %}
+          <a href="{{ proposal.source_record.specification_url }}" target="_blank" rel="noopener noreferrer">Open official specification <span aria-hidden="true">↗</span></a>
+        {% else %}<p>Not provided by source.</p>{% endif %}
+      </article>
+      <article class="ap-source-link-card">
+        <span class="ap-source-link-kind">HELP INFORMATION</span>
+        <h3>Official FAQ</h3>
+        {% if proposal.source_record.faq_url %}
+          <a href="{{ proposal.source_record.faq_url }}" target="_blank" rel="noopener noreferrer">Open official FAQ <span aria-hidden="true">↗</span></a>
+        {% else %}<p>Not provided by source.</p>{% endif %}
+      </article>
+    </div>
+  </section>
+
+  <section class="surface-card admin-detail-card" aria-labelledby="application-window-title">
+    <div class="admin-form-section-heading">
+      <div class="eyebrow">DATES FROM SOURCE</div>
+      <h2 id="application-window-title">Application and verification dates</h2>
+      <p>Student application deadlines are shown separately from institution and department verification windows.</p>
+    </div>
+    <div class="ap-review-date-grid">
+      <article class="ap-review-date-card ap-review-student-deadline">
+        <span>STUDENT APPLICATION DEADLINE</span>
+        {% if window.get('student_deadline') %}
+          <strong>{{ window.get('student_deadline') }}</strong>
+          <small>{{ window.get('student_deadline_state', 'State not provided')|replace('_', ' ')|title }}{% if window.get('student_deadline_qualifier') %} · {{ window.get('student_deadline_qualifier') }}{% endif %}</small>
+        {% else %}
+          <strong>Not found</strong>
+          <small>No valid student application deadline was parsed from the source.</small>
+        {% endif %}
+      </article>
+      <article class="ap-review-date-card">
+        <span>SCHEME OPEN DATE</span>
+        <strong>{{ window.get('scheme_open_from') or 'Not found' }}</strong>
+        <small>Source label: “Scheme Open from”. This is not a deadline.</small>
+      </article>
+    </div>
+
+    <div class="ap-review-verification">
+      <h3>Institution and department verification windows</h3>
+      {% if candidate.get('verification_windows') %}
+        <ul class="ap-verification-list">
+          {% for item in candidate.get('verification_windows', []) %}
+          <li>
+            <strong>{{ item.get('label') or 'Verification' }}</strong>
+            <span>{{ item.get('date') or 'Date not parsed' }}</span>
+            <small>{{ item.get('state') or 'State not provided' }}</small>
+          </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="ap-review-muted">No institution or department verification dates were found in this source entry.</p>
+      {% endif %}
+    </div>
+
+    {% if window.get('student_deadline_raw') or parse_warnings %}
+    <div class="ap-review-warning" role="alert">
+      <strong>Source data needs a manual check</strong>
+      {% if window.get('student_deadline_raw') %}<p>The source deadline text “{{ window.get('student_deadline_raw') }}” could not be parsed as a date. It has not been applied.</p>{% endif %}
+      {% if parse_warnings %}<ul>{% for warning in parse_warnings %}<li>{{ warning|replace('_', ' ')|capitalize }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  {% if duplicate_scholarships %}
+  <section class="surface-card admin-detail-card">
+    <div class="admin-form-section-heading"><h2>Possible existing catalog records</h2><p>Select a matching record during review to prevent duplicates. Source data is not merged automatically.</p></div>
+    <div class="admin-table-scroll"><table class="admin-table"><thead><tr><th scope="col">Name</th><th scope="col">Provider</th><th scope="col">Status</th><th scope="col">Management</th></tr></thead><tbody>
+    {% for item in duplicate_scholarships %}<tr><td><strong>{{ item.name }}</strong></td><td>{{ item.provider }}</td><td>{{ 'Active' if item.active else 'Inactive' }}</td><td>{{ 'Admin-managed' if item.admin_managed else 'Source-managed' }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  {% endif %}
+
+  {% if duplicate_proposals %}
+  <section class="surface-card admin-detail-card">
+    <div class="admin-form-section-heading"><h2>Possible duplicate source proposals</h2><p>Review the related source record first. If it is approved, link this source to that existing scholarship rather than creating another row.</p></div>
+    <ul>{% for duplicate in duplicate_proposals %}<li><a href="{{ url_for('admin.catalog_proposal', proposal_id=duplicate.id) }}">{{ duplicate.proposed_data.get('name', 'Source candidate') }} — {{ duplicate.source_record.source_id }} ({{ duplicate.status }})</a></li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  {% if proposal.status == 'pending' %}
+  <section class="surface-card admin-detail-card ap-review-decision" aria-labelledby="review-decision-title">
+    <div class="admin-form-section-heading">
+      <div class="eyebrow">REVIEW DECISION</div>
+      <h2 id="review-decision-title">Review before approving</h2>
+      <p>Approval creates or updates only a nonpublic record. Verify the scheme details and application destination against the official notice.</p>
+    </div>
+    {% if proposal.scholarship and proposal.scholarship.admin_managed %}
+      <div class="admin-form-errors">This scholarship is admin-managed. Automation cannot update it. Use the existing manual scholarship editor if a change is needed.</div>
+    {% endif %}
+    {% if application_url_prefill %}
+      <div class="ap-application-url-existing">
+        <strong>Existing application URL passed HTTPS and source-host validation</strong>
+        {% if proposal.scholarship_id %}
+          <label class="ap-existing-url-field"><span>Current application URL</span><input type="url" value="{{ application_url_prefill }}" readonly aria-readonly="true"></label>
+        {% endif %}
+        <a href="{{ application_url_prefill }}" target="_blank" rel="noopener noreferrer">Open application destination <span aria-hidden="true">↗</span></a>
+        {% if proposal.scholarship_id %}
+          <p>This current link belongs to the linked scholarship and will not be replaced by this source review. Confirm it is the destination for this scheme before approving.</p>
+        {% else %}
+          <p>The link is prefilled in the application URL field below. Confirm the destination is specific to this scheme before approving.</p>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="ap-application-url-empty">
+        <strong>No verified scheme-specific application URL is available.</strong>
+        <p>The source listing, FAQ, and specification links are not application URLs. Do not substitute a general portal URL. You can leave this proposal pending until the application destination is verified.</p>
+      </div>
+    {% endif %}
+    <form method="post" action="{{ url_for('admin.review_catalog_proposal', proposal_id=proposal.id, decision='approve') }}" class="admin-form-grid ap-review-approval-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if proposal.scholarship_id %}<input type="hidden" name="scholarship_id" value="{{ proposal.scholarship_id }}">
+      {% elif duplicate_scholarships %}
+        <label class="form-field"><span>Existing scholarship match</span><select name="scholarship_id" required><option value="">Select the matching record</option>{% for item in duplicate_scholarships %}<option value="{{ item.id }}">{{ item.name }} — {{ item.provider }}</option>{% endfor %}</select></label>
+      {% elif duplicate_proposals %}
+        <div class="admin-form-errors">Resolve the linked pending proposal first. This prevents a second source candidate from creating a duplicate scholarship row.</div>
+      {% else %}
+        <label class="form-field ap-review-url-field">
+          <span>Official application URL <b>*</b></span>
+          <input type="url" name="official_url" maxlength="2048" placeholder="https://…" value="{{ application_url_prefill or '' }}" required autocomplete="url" inputmode="url">
+          <small>HTTPS and approved NSP/SSP host checks are enforced. The destination itself must still be verified by an administrator.</small>
+        </label>
+        <label class="admin-check ap-review-confirmation"><input type="checkbox" name="confirm_official_url" required><span><strong>I verified this destination on the official source and confirmed it is the application page for this scheme.</strong><small>This confirmation is required even when a previously validated URL is prefilled.</small></span></label>
+      {% endif %}
+      <div class="admin-form-actions ap-review-actions">
+        <a class="button button-secondary" href="{{ url_for('admin.catalog_review') }}">Leave pending</a>
+        <button class="button button-primary" type="submit" {% if (proposal.scholarship and proposal.scholarship.admin_managed) or (duplicate_proposals and not duplicate_scholarships) %}disabled{% endif %}>Approve as inactive and unverified</button>
+      </div>
+    </form>
+    <form method="post" action="{{ url_for('admin.review_catalog_proposal', proposal_id=proposal.id, decision='reject') }}" class="admin-form-actions ap-review-reject-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger" type="submit">Reject proposal</button>
+    </form>
+  </section>
+  {% else %}
+  <section class="surface-card admin-detail-card"><p>This proposal was {{ proposal.status }} on {{ proposal.reviewed_at.strftime('%d %b %Y, %H:%M UTC') if proposal.reviewed_at else 'an earlier date' }}.</p></section>
+  {% endif %}
+
+  <details class="ap-review-technical-details">
+    <summary>Technical details for administrators</summary>
+    <p>Raw source data is shown here for troubleshooting. Fields above are the structured review view.</p>
+    <h3>Proposal data</h3>
+    <pre>{{ candidate|tojson(indent=2) }}</pre>
+    {% if proposal.changes %}<h3>Recorded change diff</h3><pre>{{ proposal.changes|tojson(indent=2) }}</pre>{% endif %}
+    {% if proposal.source_record.observed_data %}<h3>Latest observed source record</h3><pre>{{ proposal.source_record.observed_data|tojson(indent=2) }}</pre>{% endif %}
+  </details>
+</div>
+{% endblock %}

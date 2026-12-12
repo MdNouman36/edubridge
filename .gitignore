@@ -23,3 +23,11 @@ htmlcov/
 # Editor and operating system files
 .vscode/
 .idea/
+# Local backup files
+*.backup_*
+
+auth_v2_test/*.sqlite3
+
+auth_v2_test/*.sqlite3
+
+auth_v2_test/

@@ -1,0 +1,12 @@
+{% extends "auth_base.html" %}
+{% block title %}Verify email{% endblock %}
+{% block auth_card %}
+<div class="auth-heading"><div class="auth-icon" aria-hidden="true">✉</div><div class="eyebrow">EMAIL VERIFICATION</div><h2>Verify your email</h2><p data-token-status>Open the verification link from your email to continue.</p></div>
+<form class="auth-form" method="post" action="{{ url_for('auth.consume_email_verification') }}" data-auth-token-form="verify">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="token" value="">
+  <button class="button button-primary auth-submit" type="submit">Verify email</button>
+</form>
+<noscript><p class="auth-terms">Enable JavaScript to read the one-time link safely, then select Verify email.</p></noscript>
+<p class="auth-register">Need a new link? <a href="{{ url_for('auth.resend_verification_page') }}">Request verification again</a></p>
+<p class="auth-register"><a href="{{ url_for('auth.login') }}">Return to sign in</a></p>
+{% endblock %}

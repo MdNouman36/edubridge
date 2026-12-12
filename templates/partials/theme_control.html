@@ -1,0 +1,9 @@
+<div class="theme-control{% if theme_control_compact|default(false) %} theme-control-compact{% endif %}{% if theme_control_settings|default(false) %} theme-control-settings{% endif %}{% if theme_control_sidebar|default(false) %} theme-control-sidebar{% endif %}">
+  <span class="theme-control-icon" aria-hidden="true">◐</span>
+  <label for="{{ theme_control_id }}"{% if not theme_control_settings|default(false) and not theme_control_sidebar|default(false) %} class="visually-hidden"{% endif %}>Appearance theme</label>
+  <select id="{{ theme_control_id }}" data-theme-select aria-label="Choose appearance theme" title="Choose appearance theme">
+    <option value="light">Light</option>
+    <option value="dark">Dark</option>
+    <option value="system">System</option>
+  </select>
+</div>

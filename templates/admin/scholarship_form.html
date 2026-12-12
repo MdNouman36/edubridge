@@ -1,0 +1,42 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{% if scholarship %}Edit scholarship{% else %}Add scholarship{% endif %}{% endblock %}
+{% block breadcrumb %}Admin / Scholarships / {% if scholarship %}Edit{% else %}Add{% endif %}{% endblock %}
+{% block content %}
+<div class="workspace-page admin-page">
+  <div class="page-heading-row admin-heading"><div><div class="eyebrow">ADMINISTRATION / CATALOG</div><h1>{% if scholarship %}Edit scholarship{% else %}Add a scholarship{% endif %}</h1><p>Keep information tied to current official sources. Students see active records only.</p></div><a class="button button-secondary" href="{{ url_for('admin.scholarships') }}">← Back to catalog</a></div>
+  <form class="surface-card admin-scholarship-form" method="post" action="{% if scholarship %}{{ url_for('admin.edit_scholarship', scholarship_id=scholarship.id) }}{% else %}{{ url_for('admin.create_scholarship') }}{% endif %}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if errors %}<div class="admin-form-errors" role="alert"><strong>Review these fields before saving:</strong><ul>{% for error in errors.values() %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+
+    <section class="admin-form-section" aria-labelledby="admin-basic-heading"><div class="admin-form-section-heading"><span class="form-section-icon form-icon-blue" aria-hidden="true">▤</span><div><h2 id="admin-basic-heading">Scholarship details</h2><p>Use the published scheme name and provider.</p></div></div><div class="admin-form-grid">
+      <label class="form-field"><span>Scholarship name <b>*</b></span><input name="name" maxlength="240" required value="{{ form_data.name }}" {% if errors.name %}aria-invalid="true"{% endif %}>{% if errors.name %}<small class="field-error">{{ errors.name }}</small>{% endif %}</label>
+      <label class="form-field"><span>Provider <b>*</b></span><input name="provider" maxlength="200" required value="{{ form_data.provider }}" {% if errors.provider %}aria-invalid="true"{% endif %}>{% if errors.provider %}<small class="field-error">{{ errors.provider }}</small>{% endif %}</label>
+      <label class="form-field admin-form-wide"><span>Description <b>*</b></span><textarea name="description" rows="4" maxlength="10000" required {% if errors.description %}aria-invalid="true"{% endif %}>{{ form_data.description }}</textarea>{% if errors.description %}<small class="field-error">{{ errors.description }}</small>{% endif %}</label>
+      <label class="form-field"><span>Benefit summary</span><input name="benefits" maxlength="500" value="{{ form_data.benefits }}" placeholder="Use only a verified published benefit"></label>
+      <label class="form-field"><span>Scholarship type</span><input name="scholarship_type" maxlength="80" value="{{ form_data.scholarship_type }}" placeholder="e.g. Merit-based"></label>
+    </div></section>
+
+    <section class="admin-form-section" aria-labelledby="admin-source-heading"><div class="admin-form-section-heading"><span class="form-section-icon form-icon-cyan" aria-hidden="true">↗</span><div><h2 id="admin-source-heading">Official sources and dates</h2><p>Only HTTPS URLs on EduBridge’s approved scholarship portal hosts are accepted.</p></div></div><div class="admin-form-grid">
+      <label class="form-field"><span>Official application portal <b>*</b></span><input type="url" name="official_url" maxlength="2048" required value="{{ form_data.official_url }}" {% if errors.official_url %}aria-invalid="true"{% endif %}>{% if errors.official_url %}<small class="field-error">{{ errors.official_url }}</small>{% endif %}</label>
+      <label class="form-field"><span>Information / guideline link</span><input type="url" name="information_url" maxlength="2048" value="{{ form_data.information_url }}" {% if errors.information_url %}aria-invalid="true"{% endif %}>{% if errors.information_url %}<small class="field-error">{{ errors.information_url }}</small>{% endif %}</label>
+      <label class="form-field"><span>Application deadline</span><input type="date" name="deadline" value="{{ form_data.deadline }}" {% if errors.deadline %}aria-invalid="true"{% endif %}>{% if errors.deadline %}<small class="field-error">{{ errors.deadline }}</small>{% endif %}</label>
+      <label class="form-field"><span>Official source last checked <b>*</b></span><input type="date" name="source_checked_at" required value="{{ form_data.source_checked_at }}" {% if errors.source_checked_at %}aria-invalid="true"{% endif %}>{% if errors.source_checked_at %}<small class="field-error">{{ errors.source_checked_at }}</small>{% endif %}</label>
+    </div></section>
+
+    <section class="admin-form-section" aria-labelledby="admin-criteria-heading"><div class="admin-form-section-heading"><span class="form-section-icon form-icon-violet" aria-hidden="true">✓</span><div><h2 id="admin-criteria-heading">Eligibility and discovery filters</h2><p>JSON fields must be valid objects or arrays of strings as shown in the examples.</p></div></div><div class="admin-form-grid">
+      <label class="form-field admin-form-wide"><span>Eligibility criteria (JSON object)</span><textarea name="eligibility_criteria" rows="7" spellcheck="false" required {% if errors.eligibility_criteria %}aria-invalid="true"{% endif %}>{{ form_data.eligibility_criteria }}</textarea>{% if errors.eligibility_criteria %}<small class="field-error">{{ errors.eligibility_criteria }}</small>{% endif %}<small>Example: {"max_family_income": 300000, "education_levels": ["Undergraduate"]}</small></label>
+      <label class="form-field"><span>Required documents (JSON array)</span><textarea name="required_documents" rows="5" spellcheck="false" required {% if errors.required_documents %}aria-invalid="true"{% endif %}>{{ form_data.required_documents }}</textarea>{% if errors.required_documents %}<small class="field-error">{{ errors.required_documents }}</small>{% endif %}</label>
+      <label class="form-field"><span>Education levels (JSON array)</span><textarea name="education_levels" rows="5" spellcheck="false" required {% if errors.education_levels %}aria-invalid="true"{% endif %}>{{ form_data.education_levels }}</textarea>{% if errors.education_levels %}<small class="field-error">{{ errors.education_levels }}</small>{% endif %}</label>
+      <label class="form-field"><span>States (JSON array)</span><textarea name="states" rows="4" spellcheck="false" required {% if errors.states %}aria-invalid="true"{% endif %}>{{ form_data.states }}</textarea>{% if errors.states %}<small class="field-error">{{ errors.states }}</small>{% endif %}<small>Use an empty array for an all-India opportunity.</small></label>
+      <label class="form-field"><span>Categories (JSON array)</span><textarea name="categories" rows="4" spellcheck="false" required {% if errors.categories %}aria-invalid="true"{% endif %}>{{ form_data.categories }}</textarea>{% if errors.categories %}<small class="field-error">{{ errors.categories }}</small>{% endif %}</label>
+      <label class="form-field"><span>Income limit (₹ per year)</span><input type="number" min="0" max="100000000" step="1" name="income_limit" value="{{ form_data.income_limit }}" {% if errors.income_limit %}aria-invalid="true"{% endif %}>{% if errors.income_limit %}<small class="field-error">{{ errors.income_limit }}</small>{% endif %}</label>
+    </div></section>
+
+    <section class="admin-form-status" aria-label="Record status">
+      <label class="admin-check"><input type="checkbox" name="information_verified" {% if form_data.information_verified %}checked{% endif %}><span><strong>Source information verified</strong><small>Only select this after checking the current official notice.</small></span></label>
+      <label class="admin-check"><input type="checkbox" name="active" {% if form_data.active %}checked{% endif %}><span><strong>Active in student discovery</strong><small>Clear this to archive the record from new discovery results.</small></span></label>
+    </section>
+    <div class="admin-form-actions"><a class="button button-secondary" href="{{ url_for('admin.scholarships') }}">Cancel</a><button class="button button-primary" type="submit">{% if scholarship %}Save changes{% else %}Create scholarship{% endif %} <span>→</span></button></div>
+  </form>
+</div>
+{% endblock %}

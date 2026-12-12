@@ -7,8 +7,15 @@
   <meta name="description" content="EduBridge helps students find and manage scholarship opportunities.">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
   <title>{% block title %}EduBridge{% endblock %} · EduBridge</title>
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  {% block page_vendor_styles %}{% endblock %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/themes.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+  {% block page_styles %}{% endblock %}
   <script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -33,12 +40,14 @@
       <nav class="side-nav" aria-label="Your account">
         <a class="nav-link {% if request.endpoint == 'assistant.chat_page' %}active{% endif %}" {% if request.endpoint == 'assistant.chat_page' %}aria-current="page"{% endif %} href="{{ url_for('assistant.chat_page') }}"><span class="nav-icon" aria-hidden="true">✦</span><span>Scholarship assistant</span><span class="nav-tag">AI</span></a>
         <a class="nav-link {% if request.endpoint == 'student_workflow.settings' %}active{% endif %}" {% if request.endpoint == 'student_workflow.settings' %}aria-current="page"{% endif %} href="{{ url_for('student_workflow.settings') }}"><span class="nav-icon" aria-hidden="true">⚙</span><span>Settings</span></a>
+        {% if is_admin %}<a class="nav-link {% if request.endpoint and request.endpoint.startswith('admin.') %}active{% endif %}" {% if request.endpoint and request.endpoint.startswith('admin.') %}aria-current="page"{% endif %} href="{{ url_for('admin.dashboard') }}"><span class="nav-icon" aria-hidden="true">▦</span><span>Admin dashboard</span></a>{% endif %}
       </nav>
       <div class="sidebar-spacer"></div>
       <a class="sidebar-tip" href="{{ url_for('workspace.profile') }}"><span class="tip-icon" aria-hidden="true">✦</span><strong>Make your matches count</strong><span>Complete your profile to get clearer eligibility guidance.</span><span class="tip-link">Update profile <b>→</b></span></a>
+      <div class="sidebar-theme-control">{% with theme_control_id='student-theme', theme_control_sidebar=true %}{% include 'partials/theme_control.html' %}{% endwith %}</div>
       <div class="sidebar-user">
         {% if current_user.picture_url %}<img class="avatar avatar-small" src="{{ current_user.picture_url }}" alt="" referrerpolicy="no-referrer">{% else %}<span class="avatar avatar-small avatar-fallback">{{ current_user.name[:1]|upper }}</span>{% endif %}
-        <div class="user-meta"><strong>{{ current_user.name }}</strong><span>Student account</span></div>
+        <div class="user-meta"><strong>{{ current_user.name }}</strong><span>{% if is_admin %}Administrator{% else %}Student account{% endif %}</span></div>
         <form action="{{ url_for('auth.logout') }}" method="post" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-button logout-button" aria-label="Sign out" title="Sign out">↗</button></form>
       </div>
     </aside>
