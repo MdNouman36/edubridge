@@ -1,3 +1,4 @@
+
 import os
 import secrets
 import sys
@@ -20,9 +21,7 @@ if __name__ == "__main__":
     sys.modules.setdefault("app", sys.modules[__name__])
 
 # Load the project-local .env before Config is imported, independent of the
-# directory from which Flask is started. Flask's reloader can inherit empty
-# variables from an earlier process; discard only those empty values so the
-# project file can supply them. Non-empty environment values still take priority.
+# directory from which Flask is started.
 PROJECT_ENV_FILE = Path(__file__).resolve().with_name(".env")
 
 
@@ -57,7 +56,17 @@ def enable_sqlite_foreign_keys(connection, _record):
 
 
 def create_app(test_config=None):
-    app = Flask(__name__, instance_relative_config=True)
+    # Vercel's deployment directory is read-only.
+    # Use its writable temporary directory for Flask instance files.
+    if os.getenv("VERCEL") == "1":
+        app = Flask(
+            __name__,
+            instance_relative_config=True,
+            instance_path="/tmp/edubridge-instance",
+        )
+    else:
+        app = Flask(__name__, instance_relative_config=True)
+
     app.config.from_object(Config)
 
     if test_config:
@@ -75,8 +84,10 @@ def create_app(test_config=None):
             )
 
     os.makedirs(app.instance_path, exist_ok=True)
+
     db.init_app(app)
     oauth.init_app(app)
+
     oauth.register(
         name="google",
         client_id=app.config.get("GOOGLE_CLIENT_ID"),
@@ -99,7 +110,12 @@ def create_app(test_config=None):
     app.register_blueprint(workspace_bp)
     app.register_blueprint(admin_bp)
 
-    source_options = ("all", "nsp", "karnataka_ssp_postmatric", "karnataka_ssp_prematric")
+    source_options = (
+        "all",
+        "nsp",
+        "karnataka_ssp_postmatric",
+        "karnataka_ssp_prematric",
+    )
 
     def run_catalog_command(source, dry_run):
         from services.catalog_automation import run_catalog_sync
@@ -107,27 +123,47 @@ def create_app(test_config=None):
 
         source_ids = tuple(SOURCE_REGISTRY) if source == "all" else (source,)
         failed = False
+
         for source_id in source_ids:
             result = run_catalog_sync(source_id, dry_run=dry_run)
+
             click.echo(
-                f"{source_id} ({'dry-run' if dry_run else 'sync'}): {result['status']}; "
+                f"{source_id} ({'dry-run' if dry_run else 'sync'}): "
+                f"{result['status']}; "
                 f"discovered={result.get('discovered_count', 0)}; "
-                f"new={result.get('new_count', 0)}; changed={result.get('changed_count', 0)}; "
-                f"unchanged={result.get('unchanged_count', 0)}; invalid={result.get('invalid_count', 0)}; "
-                f"duplicates={result.get('duplicate_count', 0)}; proposals={result.get('proposal_count', 0)}"
+                f"new={result.get('new_count', 0)}; "
+                f"changed={result.get('changed_count', 0)}; "
+                f"unchanged={result.get('unchanged_count', 0)}; "
+                f"invalid={result.get('invalid_count', 0)}; "
+                f"duplicates={result.get('duplicate_count', 0)}; "
+                f"proposals={result.get('proposal_count', 0)}"
             )
+
             failed = failed or result["status"] != "success"
+
         if failed:
-            raise click.ClickException("One or more official scholarship sources could not be synchronized.")
+            raise click.ClickException(
+                "One or more official scholarship sources could not be synchronized."
+            )
 
     @app.cli.command("catalog-sync-dry-run")
-    @click.option("--source", type=click.Choice(source_options), default="all", show_default=True)
+    @click.option(
+        "--source",
+        type=click.Choice(source_options),
+        default="all",
+        show_default=True,
+    )
     def catalog_sync_dry_run(source):
         """Fetch registered official sources and preview changes without proposals."""
         run_catalog_command(source, dry_run=True)
 
     @app.cli.command("catalog-sync")
-    @click.option("--source", type=click.Choice(source_options), default="all", show_default=True)
+    @click.option(
+        "--source",
+        type=click.Choice(source_options),
+        default="all",
+        show_default=True,
+    )
     def catalog_sync(source):
         """Fetch registered official sources and queue changes for admin review."""
         run_catalog_command(source, dry_run=False)
@@ -138,38 +174,60 @@ def create_app(test_config=None):
 
         user_id = session.get("user_id")
         g.current_user = db.session.get(User, user_id) if user_id else None
+
         if user_id and g.current_user is None:
             session.clear()
             g.current_user = None
+
         elif g.current_user is not None:
             session_version = session.get("auth_version")
+
             if session_version is None and current_app.testing:
-                # Existing unit tests create authenticated sessions directly. Real
-                # pre-V2 cookies are deliberately invalidated on their next request.
+                # Existing unit tests create authenticated sessions directly.
                 session["auth_version"] = g.current_user.auth_version
                 session_version = g.current_user.auth_version
+
             if session_version != g.current_user.auth_version:
                 session.clear()
                 g.current_user = None
-                flash("Your session has expired. Please sign in again.", "info")
+                flash(
+                    "Your session has expired. Please sign in again.",
+                    "info",
+                )
+
             elif g.current_user.is_suspended:
                 session.clear()
                 g.current_user = None
-                flash("This EduBridge account is suspended. Contact your college administrator for help.", "error")
+                flash(
+                    "This EduBridge account is suspended. "
+                    "Contact your college administrator for help.",
+                    "error",
+                )
 
     @app.after_request
     def set_response_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+        response.headers.setdefault(
+            "Referrer-Policy",
+            "strict-origin-when-cross-origin",
+        )
+        response.headers.setdefault(
+            "X-Permitted-Cross-Domain-Policies",
+            "none",
+        )
         response.headers.setdefault(
             "Permissions-Policy",
             "camera=(), microphone=(), geolocation=()",
         )
-        if getattr(g, "current_user", None) is not None and request.endpoint != "static":
+
+        if (
+            getattr(g, "current_user", None) is not None
+            and request.endpoint != "static"
+        ):
             response.headers["Cache-Control"] = "private, no-store"
             response.vary.add("Cookie")
+
         return response
 
     @app.context_processor
@@ -179,12 +237,16 @@ def create_app(test_config=None):
 
         if "csrf_token" not in session:
             session["csrf_token"] = secrets.token_urlsafe(32)
+
         return {
             "current_user": getattr(g, "current_user", None),
             "is_admin": is_admin_user(
-                getattr(g, "current_user", None), current_app.config.get("ADMIN_EMAILS", ())
+                getattr(g, "current_user", None),
+                current_app.config.get("ADMIN_EMAILS", ()),
             ),
-            "current_year": datetime.now(ZoneInfo("Asia/Kolkata")).year,
+            "current_year": datetime.now(
+                ZoneInfo("Asia/Kolkata")
+            ).year,
             "csrf_token": lambda: session["csrf_token"],
         }
 
@@ -206,36 +268,68 @@ def create_app(test_config=None):
             migrate_admin_control_schema,
             require_verified_backup_if_needed,
         )
+
         require_verified_backup_if_needed(
             db.engine,
             Path(app.root_path) / "backups" / "backup_manifest.json",
         )
+
         database_path = db.engine.url.database
-        if db.engine.dialect.name == "sqlite" and database_path not in (None, ":memory:"):
+
+        if (
+            db.engine.dialect.name == "sqlite"
+            and database_path not in (None, ":memory:")
+        ):
             persistent_path = Path(database_path).expanduser().resolve()
+
             if persistent_path.is_file() and persistent_path.stat().st_size:
                 from services.auth_v2_migration import auth_v2_schema_ready
 
-                with sqlite3.connect(f"file:{persistent_path}?mode=ro", uri=True) as check:
+                with sqlite3.connect(
+                    f"file:{persistent_path}?mode=ro",
+                    uri=True,
+                ) as check:
                     users_table = check.execute(
-                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'"
+                        "SELECT 1 FROM sqlite_master "
+                        "WHERE type='table' AND name='users'"
                     ).fetchone()
+
                     if users_table and not auth_v2_schema_ready(check):
                         raise RuntimeError(
-                            "Authentication V2 schema is pending. Back up the configured SQLite database, "
-                            "then run scripts/migrate_auth_v2.py with explicit --database and --backup-manifest paths."
+                            "Authentication V2 schema is pending. "
+                            "Back up the configured SQLite database, then run "
+                            "scripts/migrate_auth_v2.py with explicit "
+                            "--database and --backup-manifest paths."
                         )
+
         db.create_all()
-        from services.catalog_automation_migration import migrate_catalog_automation_schema
+
+        from services.catalog_automation_migration import (
+            migrate_catalog_automation_schema,
+        )
         migrate_catalog_automation_schema(db.engine)
-        from services.application_migration import migrate_application_tracker_schema
+
+        from services.application_migration import (
+            migrate_application_tracker_schema,
+        )
         migrate_application_tracker_schema(db.engine)
-        from services.privacy_migration import migrate_privacy_consent_schema
+
+        from services.privacy_migration import (
+            migrate_privacy_consent_schema,
+        )
         migrate_privacy_consent_schema(db.engine)
-        from services.admin_migration import migrate_admin_scholarship_schema
+
+        from services.admin_migration import (
+            migrate_admin_scholarship_schema,
+        )
         migrate_admin_scholarship_schema(db.engine)
+
         migrate_admin_control_schema(db.engine)
-        if os.getenv("EDUBRIDGE_SYNC_CATALOG_ON_STARTUP", "true").lower() == "true":
+
+        if os.getenv(
+            "EDUBRIDGE_SYNC_CATALOG_ON_STARTUP",
+            "true",
+        ).lower() == "true":
             from services.scholarship_service import sync_catalog
             sync_catalog()
 
@@ -265,12 +359,22 @@ class LazyFlaskApplication:
 # Importing helpers such as create_app in tests does not initialize a database.
 app = LazyFlaskApplication(create_app)
 
+
 if __name__ == "__main__":
-    configured_base_url = os.getenv("AUTH_PUBLIC_BASE_URL", "").strip()
+    configured_base_url = os.getenv(
+        "AUTH_PUBLIC_BASE_URL",
+        "",
+    ).strip()
+
     try:
-        run_port = int(os.getenv("PORT") or urlsplit(configured_base_url).port or 5000)
+        run_port = int(
+            os.getenv("PORT")
+            or urlsplit(configured_base_url).port
+            or 5000
+        )
     except ValueError:
         run_port = 5000
+
     create_app().run(
         host=os.getenv("FLASK_RUN_HOST", "127.0.0.1"),
         port=run_port,
