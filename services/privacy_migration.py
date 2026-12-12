@@ -2,7 +2,7 @@
 
 def migrate_privacy_consent_schema(engine):
     if engine.dialect.name != "sqlite":
-        raise RuntimeError("The privacy consent migration currently supports SQLite only.")
+        return False
 
     with engine.begin() as connection:
         columns = {

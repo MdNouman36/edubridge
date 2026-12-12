@@ -4,7 +4,7 @@
 def migrate_admin_scholarship_schema(engine):
     """Add override/source-key columns without rebuilding or deleting records."""
     if engine.dialect.name != "sqlite":
-        raise RuntimeError("The admin scholarship migration currently supports SQLite only.")
+        return False
 
     with engine.begin() as connection:
         columns = {
@@ -35,7 +35,7 @@ def migrate_admin_scholarship_schema(engine):
 def rollback_admin_scholarship_schema(engine):
     """Remove the additive columns only when no admin override data would be lost."""
     if engine.dialect.name != "sqlite":
-        raise RuntimeError("The admin scholarship migration currently supports SQLite only.")
+        return False
 
     with engine.begin() as connection:
         columns = {

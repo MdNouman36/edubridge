@@ -103,7 +103,7 @@ def require_verified_backup_if_needed(engine, manifest_path):
 def migrate_admin_control_schema(engine):
     """Add account suspension without rebuilding or deleting existing rows."""
     if engine.dialect.name != "sqlite":
-        raise RuntimeError("The admin control migration currently supports SQLite only.")
+        return False
 
     with engine.begin() as connection:
         columns = {
