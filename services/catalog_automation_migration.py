@@ -11,9 +11,11 @@ AUTOMATION_TABLE_NAMES = (
 
 
 def migrate_catalog_automation_schema(engine):
-    """Create only the new automation tables and their indexes, preserving rows."""
+    """Create automation tables using the SQLite-specific migration."""
+
+    # PostgreSQL schema creation is handled by SQLAlchemy in app startup.
     if engine.dialect.name != "sqlite":
-        raise RuntimeError("Scholarship source automation currently supports SQLite only.")
+        return False
 
     from models import CatalogSyncRun, ScholarshipChangeProposal, ScholarshipSourceRecord
 
@@ -24,6 +26,7 @@ def migrate_catalog_automation_schema(engine):
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             ).fetchall()
         }
+
     if "scholarships" not in existing:
         raise RuntimeError(
             "Cannot migrate scholarship automation: scholarships table was not found."
@@ -45,6 +48,7 @@ def migrate_catalog_automation_schema(engine):
                 "PRAGMA table_info(scholarship_change_proposals)"
             ).fetchall()
         }
+
         if "duplicate_proposal_ids" not in proposal_columns:
             connection.exec_driver_sql(
                 "ALTER TABLE scholarship_change_proposals "
@@ -58,6 +62,7 @@ def migrate_catalog_automation_schema(engine):
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             ).fetchall()
         }
+
         missing = set(AUTOMATION_TABLE_NAMES) - tables
         if missing:
             raise RuntimeError(
